@@ -660,7 +660,7 @@ test("장르 화면: 캐릭터 고르지 않아도 전체 품목, 캐릭터 필�
   await page.goto(`/browse/${encodeURIComponent("장르")}`);
   await expect(page.getByRole("link").filter({ hasText: "원래 품목" })).toBeVisible();
   await expect(page.getByRole("link").filter({ hasText: "다른 캐릭터 인형" })).toBeVisible();
-  await page.getByRole("navigation", { name: "캐릭터 필터" }).getByRole("link", { name: /^다른 캐릭터/ }).click();
+  await page.getByRole("group", { name: "캐릭터 필터" }).getByRole("button", { name: /^다른 캐릭터/ }).click();
   await expect(page).toHaveURL(/character=/);
   await expect(page.getByRole("link").filter({ hasText: "원래 품목" })).toHaveCount(0);
   await page.goto(`/browse/${encodeURIComponent("장르")}/${encodeURIComponent("캐릭터")}`);
@@ -851,4 +851,40 @@ test("보유 계획: 판매 예정·예상 판매가 입력, 상세에서 바로
   await expect(page.getByRole("group", { name: "보유 계획" }).getByRole("button", { name: "미정" })).toHaveAttribute("aria-pressed", "true");
   await page.goto("/");
   await expect(page.getByRole("region", { name: "보유 중인 품목" })).toContainText("미정 1개");
+});
+
+test("장르 화면 캐릭터 필터: 칩을 골라도 좌우 스크롤 위치 유지, 상세에서 돌아오면 고른 칩이 보임", async ({ page }) => {
+  const backup = fixture();
+  const db = createRepository(() => backup.data, true);
+  const genreId = backup.data.genre[0].id;
+  for (let i = 1; i <= 10; i++) {
+    const name = `긴이름캐릭터${String(i).padStart(2, "0")}`;
+    db.character.create({ data: { name, genreId } });
+    db.item.create({ data: { id: `char-${i}`, genre: "장르", character: name, itemType: "인형", detail: `${name} 인형`, quantity: 1, price: 1000, isPhysical: true } });
+  }
+  await page.goto("/backup");
+  await page.getByLabel("백업 파일").setInputFiles({ name: "chars.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(backup)) });
+  page.once("dialog", dialog => dialog.accept());
+  await page.getByRole("button", { name: "불러오기 (기존 데이터 교체)" }).click();
+  await expect(page.getByText("백업을 이 기기에 저장했습니다.")).toBeVisible();
+
+  await page.goto(`/browse/${encodeURIComponent("장르")}`);
+  const row = page.getByRole("group", { name: "캐릭터 필터" });
+  const chip = row.getByRole("button", { name: /^긴이름캐릭터09/ });
+  await chip.scrollIntoViewIfNeeded();
+  const before = await row.evaluate((el) => el.scrollLeft);
+  expect(before).toBeGreaterThan(0);
+  await chip.click();
+  await expect(chip).toHaveAttribute("aria-pressed", "true");
+  await expect(page).toHaveURL(/character=/);
+  await expect(page.getByRole("link").filter({ hasText: "긴이름캐릭터09 인형" })).toBeVisible();
+  await expect(page.getByRole("link").filter({ hasText: "긴이름캐릭터01 인형" })).toHaveCount(0);
+  expect(Math.abs((await row.evaluate((el) => el.scrollLeft)) - before)).toBeLessThan(2);
+
+  await page.getByRole("link").filter({ hasText: "긴이름캐릭터09 인형" }).click();
+  await page.getByRole("link", { name: "← 뒤로가기" }).click();
+  await expect(chip).toHaveAttribute("aria-pressed", "true");
+  const box = await chip.boundingBox(), rowBox = await row.boundingBox();
+  expect(box!.x).toBeGreaterThanOrEqual(rowBox!.x - 1);
+  expect(box!.x + box!.width).toBeLessThanOrEqual(rowBox!.x + rowBox!.width + 1);
 });

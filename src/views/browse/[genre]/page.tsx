@@ -1,7 +1,6 @@
 "use client";
 
-import { useState } from "react";
-import Link from "@/lib/local/navigation";
+import { useEffect, useRef, useState } from "react";
 import { getItemsByGenre } from "@/lib/items";
 import { getCatalogOrderMaps, compareNameByCatalogOrder, compareCharacterByCatalogOrder } from "@/lib/catalog";
 import { BackButton } from "@/components/back-button";
@@ -102,9 +101,22 @@ export default function BrowseGenrePage({
   const [items, orderMaps] = [getItemsByGenre(genre), getCatalogOrderMaps()] as const;
   const characters = [...new Set(items.map((item) => item.character))]
     .sort((a, b) => compareCharacterByCatalogOrder(orderMaps.character, genre, a, b));
-  const selected = searchParams.character && characters.includes(searchParams.character) ? searchParams.character : null;
+  const [picked, setPicked] = useState<string | null>(searchParams.character ?? null);
+  const selected = picked && characters.includes(picked) ? picked : null;
   const genreHref = `/browse/${encodeURIComponent(genre)}`;
   const characterHref = (character: string) => `${genreHref}?character=${encodeURIComponent(character)}`;
+  const chipRowRef = useRef<HTMLDivElement>(null);
+
+  // 칩을 누를 때마다 화면을 다시 열면 좌우로 스크롤한 칩 줄이 맨 왼쪽으로 돌아가므로,
+  // 그 자리에서 목록만 거르고 주소는 조용히 바꿔 뒤로가기·새로고침 때도 같은 필터로 열리게 한다.
+  function pick(character: string | null) {
+    setPicked(character);
+    try { history.replaceState(history.state, "", character ? characterHref(character) : genreHref); } catch {}
+  }
+  // 상세에서 돌아와 화면이 새로 열렸을 때는 고른 칩이 칩 줄 안에 보이도록 맞춘다.
+  useEffect(() => {
+    chipRowRef.current?.querySelector<HTMLElement>("[aria-pressed='true']")?.scrollIntoView({ block: "nearest", inline: "center" });
+  }, []);
   const from = selected ? characterHref(selected) : genreHref;
   const shownCharacters = selected ? [selected] : characters;
   const chipClass = (active: boolean) =>
@@ -117,16 +129,16 @@ export default function BrowseGenrePage({
 
       {/* 캐릭터는 들어가서 고르는 단계가 아니라, 전체 목록을 좁히는 필터로 쓴다. */}
       {characters.length > 1 && (
-        <nav aria-label="캐릭터 필터" className="-mx-5 mb-5 flex gap-2 overflow-x-auto px-5 pb-1 sm:-mx-6 sm:px-6">
-          <Link href={genreHref} aria-current={selected ? undefined : "page"} className={chipClass(!selected)}>
+        <div ref={chipRowRef} role="group" aria-label="캐릭터 필터" className="-mx-5 mb-5 flex gap-2 overflow-x-auto px-5 pb-1 sm:-mx-6 sm:px-6">
+          <button type="button" aria-pressed={!selected} onClick={() => pick(null)} className={chipClass(!selected)}>
             전체 <span className="ml-1 opacity-70">{items.length}</span>
-          </Link>
+          </button>
           {characters.map((character) => (
-            <Link key={character} href={characterHref(character)} aria-current={selected === character ? "page" : undefined} className={chipClass(selected === character)}>
+            <button key={character} type="button" aria-pressed={selected === character} onClick={() => pick(character)} className={chipClass(selected === character)}>
               {character} <span className="ml-1 opacity-70">{items.filter((item) => item.character === character).length}</span>
-            </Link>
+            </button>
           ))}
-        </nav>
+        </div>
       )}
 
       {items.length === 0 ? (
