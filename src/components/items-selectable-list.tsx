@@ -1,8 +1,10 @@
 "use client";
 
+import type { HoldPlan } from "@/lib/local/models";
 import { useState } from "react";
 import { LocalForm } from "@/components/local-form";
 import { assignShippingFee } from "@/lib/actions/shipping";
+import { bulkSetHoldPlan } from "@/lib/actions/items";
 import { itemFilterHref, itemStatusFilters, matchesItemFilter, type ItemStatusFilter, type ItemView } from "@/lib/item-filter";
 import { ItemGridCard } from "@/components/item-grid-card";
 import { ItemViewToggle } from "@/components/item-view-toggle";
@@ -13,7 +15,7 @@ import { buttonClass, inputClass, EmptyState } from "@/components/ui";
 import { ManwonInput } from "@/components/manwon-input";
 
 type Item = Omit<Parameters<typeof ItemCardWithDelivery>[0], "href"> & {
-  maker: string | null; organizer: string | null; memo: string | null;
+  maker: string | null; organizer: string | null; memo: string | null; holdPlan: HoldPlan | null;
 };
 type Subgroup = { character: string; series: string | null; items: Item[] };
 type GenreGroup = { genre: string; subgroups: Subgroup[] };
@@ -29,7 +31,10 @@ export function ItemsSelectableList({
   initialStatus: ItemStatusFilter;
   initialView: ItemView;
 }) {
-  const [selectMode, setSelectMode] = useState(false);
+  // 선택 모드: 묶음 판매·배송비 나누기("sale") 또는 보유 계획 한꺼번에 지정("plan").
+  const [mode, setMode] = useState<"sale" | "plan" | null>(null);
+  const selectMode = mode !== null;
+  const setSelectMode = (on: boolean) => setMode(on ? "sale" : null);
   const [query, setQuery] = useState(initialQuery);
   const [status, setStatus] = useState(initialStatus);
   const [view, setView] = useState(initialView);
@@ -100,9 +105,27 @@ export function ItemsSelectableList({
           {groups.length === 0 ? "등록된 품목이 없습니다." : pendingOnly && !query.trim() ? "배송비 미정인 품목이 없습니다." : "조건에 맞는 품목이 없습니다."}
         </EmptyState>
       ) : (
-      <LocalForm action={assignShippingFee}>
+      <LocalForm action={async (form) => {
+        if (mode === "plan") { await bulkSetHoldPlan(form); setMode(null); return; }
+        await assignShippingFee(form);
+      }}>
       <div className={selectMode ? "mb-4 flex flex-col gap-3 rounded-2xl border border-line bg-surface p-4 text-sm shadow-card sm:flex-row sm:items-end" : "mb-4"}>
-        {selectMode ? (
+        {mode === "plan" ? (
+          <>
+            <label className="flex flex-1 flex-col gap-1">
+              <span className="font-medium">고른 품목의 보유 계획</span>
+              <select name="holdPlan" defaultValue="sell" className={inputClass}>
+                <option value="sell">판매 예정</option>
+                <option value="keep">소장</option>
+                <option value="">미정</option>
+              </select>
+            </label>
+            <div className="flex gap-2">
+              <button type="submit" className={buttonClass()}>지정</button>
+              <button type="button" onClick={() => setMode(null)} className={buttonClass("secondary")}>취소</button>
+            </div>
+          </>
+        ) : selectMode ? (
           <>
             {pendingOnly && (
               <label className="flex flex-1 flex-col gap-1">
@@ -143,13 +166,18 @@ export function ItemsSelectableList({
             </div>
           </>
         ) : (
-          <button
-            type="button"
-            onClick={() => setSelectMode(true)}
-            className={`self-start ${buttonClass("secondary")}`}
-          >
-            {pendingOnly ? "배송비 나누기" : "묶음 판매"}
-          </button>
+          <div className="flex flex-wrap gap-2">
+            <button
+              type="button"
+              onClick={() => setSelectMode(true)}
+              className={buttonClass("secondary")}
+            >
+              {pendingOnly ? "배송비 나누기" : "묶음 판매"}
+            </button>
+            <button type="button" onClick={() => setMode("plan")} className={buttonClass("secondary")}>
+              보유 계획 지정
+            </button>
+          </div>
         )}
       </div>
 
@@ -161,7 +189,7 @@ export function ItemsSelectableList({
             .map((subgroup) => ({
               ...subgroup,
               items:
-                selectMode && !pendingOnly
+                (mode === "sale" && !pendingOnly) || mode === "plan"
                   ? subgroup.items.filter((item) => item.remainingQuantity > 0)
                   : subgroup.items,
             }))

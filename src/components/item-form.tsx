@@ -35,9 +35,17 @@ export type ItemFormDefaults = {
   shipDateApprox: boolean;
   purchaseLink: string;
   memo: string;
+  holdPlan?: string;
+  expectedSalePrice?: string;
   imageUrl: string | null;
 };
 
+
+const holdPlanOptions = [
+  { value: "", label: "미정" },
+  { value: "sell", label: "판매 예정" },
+  { value: "keep", label: "소장" },
+];
 
 const pickerButtonClass = (selected: boolean) =>
   `min-h-9 rounded-full border px-3.5 py-1.5 text-sm ${
@@ -148,6 +156,7 @@ export function ItemForm({
       hasOverseasShipping: form.get("hasOverseasShipping") === "on", maker: text("maker"), organizer: text("organizer"),
       isPhysical: form.get("isPhysical") === "on", expectedShipDate: text("expectedShipDate"), expectedShipMonth: text("expectedShipMonth"),
       shipDateApprox: text("shipDateApprox") === "true", purchaseLink: text("purchaseLink"), memo: text("memo"),
+      holdPlan: text("holdPlan"), expectedSalePrice: text("expectedSalePrice"),
     }, draftImage);
   }
   // React로 바뀐 숨김 필드와 수량 버튼도 DOM 갱신 후의 값을 저장한다.
@@ -157,6 +166,7 @@ export function ItemForm({
   const [purchasedAt, setPurchasedAt] = useState(defaultValues?.purchasedAt ?? todayString());
   const [quantity, setQuantity] = useState(defaultValues?.quantity ?? 1);
   const [isPhysical, setIsPhysical] = useState(defaultValues?.isPhysical ?? false);
+  const [holdPlan, setHoldPlan] = useState(defaultValues?.holdPlan ?? "");
   const [genre, setGenre] = useState(defaultValues?.genre ?? "");
   const [character, setCharacter] = useState(defaultValues?.character ?? "");
   const [series, setSeries] = useState(defaultValues?.series ?? "");
@@ -309,6 +319,25 @@ export function ItemForm({
         <Field label="공구 개최한 사람 (선택)">
           <input name="organizer" defaultValue={defaultValues?.organizer} className={inputClass} />
         </Field>
+
+        <div role="group" aria-label="보유 계획" className="flex flex-col gap-2 text-sm">
+          <span className="font-medium">보유 계획</span>
+          <div className="flex flex-wrap gap-2">
+            {holdPlanOptions.map((option) => (
+              <button key={option.value} type="button" aria-pressed={holdPlan === option.value}
+                onClick={() => setHoldPlan(option.value)} className={pickerButtonClass(holdPlan === option.value)}>
+                {option.label}
+              </button>
+            ))}
+          </div>
+          <input type="hidden" name="holdPlan" value={holdPlan} />
+        </div>
+
+        {holdPlan === "sell" && (
+          <Field label="예상 판매가 (1개, 만원)">
+            <ManwonInput name="expectedSalePrice" defaultValue={defaultValues?.expectedSalePrice} className={inputClass} />
+          </Field>
+        )}
 
       </FormSection>
 

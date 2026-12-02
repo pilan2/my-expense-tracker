@@ -21,6 +21,8 @@ import { safeRedirectTarget } from "@/lib/nav";
 import { todayString } from "@/lib/budget";
 import { profitColor, buttonClass, inputClass, linkClass, warningColor, cardClass, chipClass } from "@/components/ui";
 import { ItemThumb } from "@/components/item-card";
+import { HoldPlanPicker } from "@/components/hold-plan-picker";
+import { remainingCost } from "@/lib/holdings";
 import { ShippingGroupPicker } from "@/components/shipping-group-picker";
 import { getShippingGroups } from "@/lib/shipping-groups";
 import { itemStatusChip } from "@/lib/item-status";
@@ -74,6 +76,8 @@ export default  function ItemDetailPage({
     shipDateApprox: item.shipDateApprox,
     purchaseLink: item.purchaseLink ?? "",
     memo: item.memo ?? "",
+    holdPlan: item.holdPlan ?? "",
+    expectedSalePrice: item.expectedSalePrice === null ? "" : wonToManwon(item.expectedSalePrice),
     imageUrl: item.imageUrl,
   };
 
@@ -155,6 +159,17 @@ export default  function ItemDetailPage({
         <Info label="수량" value={remaining !== item.quantity ? `${item.quantity}개 (잔여 ${remaining})` : `${item.quantity}개`} />
         <Info label="구매일" value={item.purchasedAt ? formatDate(item.purchasedAt) : "모름"} />
         <Info label="배송비" value={item.hasOverseasShipping ? <span className={warningColor}>이후 계산 필요</span> : won(Number(item.shippingFee))} />
+        {remaining > 0 && <Info wide label="보유 계획" value={<HoldPlanPicker itemId={item.id} plan={item.holdPlan} />} />}
+        {remaining > 0 && item.holdPlan === "sell" && (
+          <Info wide label="예상 판매가" value={item.expectedSalePrice === null
+            ? <span className="text-muted">미입력 · 수정에서 넣을 수 있어요</span>
+            : <span>
+                {won(item.expectedSalePrice)} × {remaining}개
+                {" "}<span className={`font-semibold ${profitColor(item.expectedSalePrice * remaining - remainingCost({ ...item, remainingQuantity: remaining }))}`}>
+                  (예상 {signedWon(item.expectedSalePrice * remaining - remainingCost({ ...item, remainingQuantity: remaining }))})
+                </span>
+              </span>} />
+        )}
         {item.maker && <Info label="제작한 사람" value={item.maker} />}
         {item.organizer && <Info label="공구 개최한 사람" value={item.organizer} />}
         {(item.shippingGroup || !item.isPhysical) && (

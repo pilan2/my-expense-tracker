@@ -6,8 +6,11 @@ export type Item = {
   expectedShipDate: Date | null; shipDateApprox: boolean; purchaseLink: string | null;
   memo: string | null; imageUrl: string | null; shippingGroupId: string | null;
   productGroupId: string | null;
+  holdPlan: HoldPlan | null; expectedSalePrice: number | null;
   createdAt: Date; updatedAt: Date;
 };
+// 아직 안 판 품목을 곧 팔 것(판매 예정)과 계속 가질 것(소장)으로 나눈다. null은 미정.
+export type HoldPlan = "sell" | "keep";
 export type Sale = { id: string; itemId: string; quantitySold: number; saleAmount: number; saleDate: Date | null; createdAt: Date };
 export type Named = { id: string; name: string; createdAt: Date };
 export type Genre = Named & { order: number };
@@ -41,13 +44,17 @@ export function emptyData(): Data {
 
 // 이전 로컬 저장본에는 새 테이블과 새 품목 필드만 빈 값으로 보충한다. 기존 값은 검사 대상이다.
 export function upgradeStoredData(data: Data): Data {
-  return { ...data, item: Array.isArray(data.item) ? data.item.map(withProductGroup) : data.item,
+  return { ...data, item: Array.isArray(data.item) ? data.item.map(withItemDefaults) : data.item,
     budgetRule: data.budgetRule === undefined ? [] : data.budgetRule,
     monthlyBudget: data.monthlyBudget === undefined ? [] : data.monthlyBudget,
     wish: data.wish === undefined ? [] : data.wish };
 }
-export function withProductGroup<T>(item: T): T {
-  return item && typeof item === "object" && !("productGroupId" in item) ? { ...item, productGroupId: null } : item;
+// 나중에 추가된 품목 필드는 이전 저장본·백업에 없으므로 빈 값(묶음 없음, 보유 계획 미정)으로 채운다.
+const laterItemFields = { productGroupId: null, holdPlan: null, expectedSalePrice: null } as const;
+export function withItemDefaults<T>(item: T): T {
+  if (!item || typeof item !== "object") return item;
+  const missing = Object.entries(laterItemFields).filter(([key]) => !(key in item));
+  return missing.length ? { ...item, ...Object.fromEntries(missing) } : item;
 }
 export function isBudgetMonth(value: string) { return /^[1-9]\d{3}-(0[1-9]|1[0-2])$/.test(value); }
 
@@ -56,7 +63,7 @@ export const schema: Record<Table, Record<string, string>> = {
   budgetRule: { id: "string", amount: "money", createdAt: "date" },
   monthlyBudget: { id: "string", amount: "money", createdAt: "date" },
   wish: { id: "string", title: "string", month: "string", price: "money", quantity: "positive", shippingFee: "money", reason: "string?", priority: "positive", deadline: "date?", purchaseLink: "string?", status: "wishStatus", itemId: "string?", createdAt: "date" },
-  item: { id: "string", genre: "string", character: "string", series: "string?", itemType: "string", detail: "string", quantity: "positive", price: "money", purchasedAt: "date?", hasOverseasShipping: "boolean", shippingFee: "money", maker: "string?", organizer: "string?", isPhysical: "boolean", expectedShipDate: "date?", shipDateApprox: "boolean", purchaseLink: "string?", memo: "string?", imageUrl: "string?", shippingGroupId: "string?", productGroupId: "string?", createdAt: "date", updatedAt: "date" },
+  item: { id: "string", genre: "string", character: "string", series: "string?", itemType: "string", detail: "string", quantity: "positive", price: "money", purchasedAt: "date?", hasOverseasShipping: "boolean", shippingFee: "money", maker: "string?", organizer: "string?", isPhysical: "boolean", expectedShipDate: "date?", shipDateApprox: "boolean", purchaseLink: "string?", memo: "string?", imageUrl: "string?", shippingGroupId: "string?", productGroupId: "string?", holdPlan: "holdPlan?", expectedSalePrice: "money?", createdAt: "date", updatedAt: "date" },
   sale: { id: "string", itemId: "string", quantitySold: "positive", saleAmount: "money", saleDate: "date?", createdAt: "date" },
   genre: { id: "string", name: "string", order: "integer", createdAt: "date" },
   character: { id: "string", name: "string", order: "integer", genreId: "string", createdAt: "date" },
@@ -81,11 +88,15 @@ export function normalizeRow<K extends Table>(table: K, input: unknown): Models[
       const date = new Date(value);
       value = date;
       if (!Number.isFinite(date.getTime())) throw new Error(`${table}.${key}: 날짜가 올바르지 않습니다.`);
-    } else if (["money", "positive", "integer"].includes(kind)) {
-      if (typeof value !== "number" && !(kind === "money" && typeof value === "string" && value.trim())) throw new Error(`${table}.${key}: 숫자가 필요합니다.`);
+    } else if (["money", "positive", "integer"].includes(kind.replace(/\?$/, ""))) {
+      // "money?"처럼 비워둘 수 있는 금액도 값이 있으면 일반 금액과 같은 규칙으로 검사한다.
+      const base = kind.replace(/\?$/, "");
+      if (typeof value !== "number" && !(base === "money" && typeof value === "string" && value.trim())) throw new Error(`${table}.${key}: 숫자가 필요합니다.`);
       const number = Number(value);
       value = number;
-      if (!Number.isFinite(number) || number < 0 || number > Number.MAX_SAFE_INTEGER / 100 || (kind !== "money" && !Number.isInteger(number)) || (kind === "positive" && number < 1)) throw new Error(`${table}.${key}: 금액 또는 수량이 올바르지 않습니다.`);
+      if (!Number.isFinite(number) || number < 0 || number > Number.MAX_SAFE_INTEGER / 100 || (base !== "money" && !Number.isInteger(number)) || (base === "positive" && number < 1)) throw new Error(`${table}.${key}: 금액 또는 수량이 올바르지 않습니다.`);
+    } else if (kind === "holdPlan?") {
+      if (value !== "sell" && value !== "keep") throw new Error(`${table}.${key}: 보유 계획이 올바르지 않습니다.`);
     } else if (kind === "boolean") {
       if (typeof value !== "boolean") throw new Error(`${table}.${key}: 체크 값이 올바르지 않습니다.`);
     } else if (kind === "wishStatus") {

@@ -812,3 +812,43 @@ test("사진 그리드에서 품목을 보고 뒤로 오면 누르기 전 위치
   const after = await target.evaluate((el) => el.getBoundingClientRect().top);
   expect(Math.abs(after - before)).toBeLessThan(4);
 });
+
+test("보유 계획: 판매 예정·예상 판매가 입력, 상세에서 바로 변경, 목록에서 한꺼번에 지정, 홈 요약", async ({ page }) => {
+  await importFixture(page);
+  await page.goto("/items/new");
+  await page.getByRole("button", { name: "장르", exact: true }).click();
+  await page.getByRole("button", { name: "캐릭터", exact: true }).click();
+  await page.getByRole("button", { name: "인형", exact: true }).click();
+  await page.getByLabel("물품 세부사항").fill("팔 예정인 인형");
+  await page.locator('input[name="price"]').fill("1");
+  await page.getByLabel("현물로 보유 중").check();
+  await page.getByRole("group", { name: "보유 계획" }).getByRole("button", { name: "판매 예정" }).click();
+  await page.locator('input[name="expectedSalePrice"]').fill("1.5");
+  await page.getByRole("button", { name: "저장", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "전체 품목", exact: true })).toBeVisible();
+  const card = page.getByRole("link").filter({ hasText: "팔 예정인 인형" });
+  await expect(card).toContainText("판매 예정");
+  await card.click();
+  await expect(page.getByText("15,000원 × 1개")).toBeVisible();
+  await expect(page.getByText("(예상 +5,000원)")).toBeVisible();
+  await page.goto("/");
+  const summary = page.getByRole("region", { name: "보유 중인 품목" });
+  await expect(summary).toContainText("판매 예정 1개");
+  await expect(summary).toContainText("예상 판매 15,000원");
+  await expect(summary).toContainText("미정 1개");
+
+  await page.goto("/items");
+  await page.getByRole("button", { name: "보유 계획 지정" }).click();
+  await page.locator('input[name="itemIds"][value="item-1"]').check();
+  await page.locator('select[name="holdPlan"]').selectOption("keep");
+  await page.getByRole("button", { name: "지정", exact: true }).click();
+  await expect(page.getByRole("link").filter({ hasText: "원래 품목" })).toContainText("소장");
+  await page.getByRole("group", { name: "상태 필터" }).getByRole("button", { name: /^소장 \d/ }).click();
+  await expect(page.getByText("1개 품목")).toBeVisible();
+
+  await page.goto("/items/item-1");
+  await page.getByRole("group", { name: "보유 계획" }).getByRole("button", { name: "미정" }).click();
+  await expect(page.getByRole("group", { name: "보유 계획" }).getByRole("button", { name: "미정" })).toHaveAttribute("aria-pressed", "true");
+  await page.goto("/");
+  await expect(page.getByRole("region", { name: "보유 중인 품목" })).toContainText("미정 1개");
+});

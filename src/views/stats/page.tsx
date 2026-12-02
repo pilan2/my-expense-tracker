@@ -6,6 +6,7 @@ import { getCatalogOrderMaps, compareNameByCatalogOrder, compareCharacterByCatal
 import { parseMonthParam, monthParamString } from "@/lib/month";
 import { shiftMonth } from "@/lib/calendar";
 import { BackButton } from "@/components/back-button";
+import { HoldingsSummary } from "@/components/holdings-summary";
 import { TrendLineChart } from "@/components/trend-chart";
 import { GenreComparisonChart } from "@/components/genre-comparison-chart";
 import { ItemCardWithDelivery } from "@/components/item-card-with-delivery";
@@ -132,6 +133,7 @@ export default  function StatsPage({
         <EmptyState>구매/판매 기록이 없습니다.</EmptyState>
       ) : (
         <div className="flex flex-col gap-8">
+          <HoldingsSummary />
           <div>
             <h2 className="mb-2 text-lg font-semibold">전체 월별 추이</h2>
             <div className="rounded-2xl border border-line bg-surface p-4 shadow-card">

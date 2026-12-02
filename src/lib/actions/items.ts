@@ -22,6 +22,9 @@ function parseItemForm(formData: FormData) {
   const series = String(formData.get("series") ?? "").trim();
   const purchaseLink = String(formData.get("purchaseLink") ?? "").trim();
   const memo = String(formData.get("memo") ?? "").trim();
+  const holdPlanRaw = String(formData.get("holdPlan") ?? "");
+  const holdPlan = holdPlanRaw === "sell" || holdPlanRaw === "keep" ? holdPlanRaw : null;
+  const expectedSaleRaw = String(formData.get("expectedSalePrice") ?? "").trim();
 
   if (!isPhysical && !expectedShipDateRaw && !expectedShipMonthRaw) {
     throw new Error("현물로 보유 중이 아니면 예상 발송일을 입력해야 합니다.");
@@ -64,6 +67,9 @@ function parseItemForm(formData: FormData) {
     shipDateApprox,
     purchaseLink: purchaseLink || null,
     memo: memo || null,
+    holdPlan,
+    // 예상 판매가는 판매 예정일 때만 의미가 있어, 계획을 바꾸면 함께 비운다.
+    expectedSalePrice: holdPlan === "sell" && expectedSaleRaw ? Number(manwonToWon(expectedSaleRaw)) : null,
   };
 }
 
@@ -184,5 +190,27 @@ export const removeSoldOutPhotos = localAction(async function removeSoldOutPhoto
     if (item.imageUrl && calcRemainingQuantity(item.quantity, item.sales) === 0) {
       db.item.update({ where: { id: item.id }, data: { imageUrl: null } });
     }
+  }
+});
+
+function parseHoldPlan(value: FormDataEntryValue | null) {
+  return value === "sell" || value === "keep" ? value : null;
+}
+
+// 상세 화면에서 보유 계획만 바로 바꾼다. 판매 예정이 아니면 예상 판매가는 의미가 없어 비운다.
+export const setHoldPlan = localAction(async function setHoldPlan(id: string, formData: FormData) {
+  const holdPlan = parseHoldPlan(formData.get("holdPlan"));
+  const item = db.item.findUniqueOrThrow({ where: { id } });
+  db.item.update({ where: { id }, data: { holdPlan, expectedSalePrice: holdPlan === "sell" ? item.expectedSalePrice : null } });
+});
+
+// 기존 품목이 많아 목록에서 여러 개를 골라 보유 계획을 한꺼번에 지정한다.
+export const bulkSetHoldPlan = localAction(async function bulkSetHoldPlan(formData: FormData) {
+  const itemIds = [...new Set(formData.getAll("itemIds").map(String))];
+  if (itemIds.length === 0) throw new Error("보유 계획을 지정할 품목을 골라주세요.");
+  const holdPlan = parseHoldPlan(formData.get("holdPlan"));
+  for (const id of itemIds) {
+    const item = db.item.findUniqueOrThrow({ where: { id } });
+    db.item.update({ where: { id }, data: { holdPlan, expectedSalePrice: holdPlan === "sell" ? item.expectedSalePrice : null } });
   }
 });

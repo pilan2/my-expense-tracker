@@ -1,5 +1,6 @@
 import { BudgetSummary } from "@/components/budget-summary";
 import { BackupReminder } from "@/components/backup-status";
+import { HoldingsSummary } from "@/components/holdings-summary";
 import { ItemThumb } from "@/components/item-card";
 import Link from "@/lib/local/navigation";
 import { getCategorySummary } from "@/lib/spending";
@@ -95,6 +96,8 @@ export default function Home() {
         </div>
         </div>
       </section>
+
+      <HoldingsSummary />
 
       <section>
         <SectionHeader title="발송 예정" action={<Link href="/shipments" className={linkClass}>발송 일정 보기 →</Link>} />

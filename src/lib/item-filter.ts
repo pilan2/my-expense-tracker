@@ -7,6 +7,9 @@ export const itemStatusFilters = [
   { id: "physical", label: "현물" },
   { id: "sold", label: "판매 완료" },
   { id: "shipping-fee", label: "배송비 미정" },
+  { id: "sell", label: "판매 예정" },
+  { id: "keep", label: "소장" },
+  { id: "undecided", label: "계획 미정" },
 ] as const;
 export type ItemStatusFilter = (typeof itemStatusFilters)[number]["id"];
 
@@ -14,7 +17,7 @@ type Filterable = {
   genre: string; character: string; series: string | null; itemType: string; detail: string;
   maker: string | null; organizer: string | null; memo: string | null;
   isPhysical: boolean; expectedShipDate: Date | null; shipDateApprox: boolean;
-  hasOverseasShipping: boolean; remainingQuantity: number;
+  hasOverseasShipping: boolean; remainingQuantity: number; holdPlan: "sell" | "keep" | null;
 };
 
 export type ItemView = "list" | "grid";
@@ -56,6 +59,10 @@ export function matchesItemFilter(item: Filterable, q: string, status: ItemStatu
     case "physical": return !sold && item.isPhysical;
     case "sold": return sold;
     case "shipping-fee": return item.hasOverseasShipping;
+    // 보유 계획은 아직 남아 있는 품목에만 의미가 있다.
+    case "sell": return !sold && item.holdPlan === "sell";
+    case "keep": return !sold && item.holdPlan === "keep";
+    case "undecided": return !sold && item.holdPlan === null;
     // 다 팔린 품목은 "판매 완료"에서만 보여 지금 가진 물건을 보기 쉽게 한다.
     default: return !sold;
   }

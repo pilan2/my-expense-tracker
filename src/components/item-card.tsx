@@ -5,6 +5,8 @@ import { calcProfit } from "@/lib/profit";
 import { won, signedWon } from "@/lib/money";
 import { profitColor, chipClass } from "@/components/ui";
 import { itemStatusChip } from "@/lib/item-status";
+import { holdPlanLabels } from "@/lib/holdings";
+import type { HoldPlan } from "@/lib/local/models";
 
 // Prisma Decimal도 그대로 받을 수 있도록 toString()만 요구한다.
 type DecimalLike = number | string | { toString(): string };
@@ -29,6 +31,8 @@ type ItemCardProps = {
   showGenreCharacter?: boolean;
   /** 같은 물품 묶음 안에서 구매 건을 구분하기 위한 구매처·구매일 */
   sourceLabel?: string;
+  /** 보유 계획(판매 예정·소장). 미정이면 표시하지 않는다 */
+  holdPlan?: HoldPlan | null;
   /** 같은 물품으로 묶인 구매 건 수(2 이상일 때만 표시) */
   sameProductCount?: number;
   /** 물품 종류(대분류)별로 묶어서 섹션 제목으로 이미 보여주는 화면에서는 중복 표시를 줄이기 위해 숨긴다 */
@@ -82,6 +86,7 @@ export function ItemCardContent({
   sales,
   sourceLabel,
   sameProductCount,
+  holdPlan,
   showGenreCharacter = true,
   showItemType = true,
 }: ItemCardProps) {
@@ -119,6 +124,7 @@ export function ItemCardContent({
           <span className="whitespace-nowrap font-semibold">{won(Number(price))}{quantity > 1 ? ` × ${quantity}` : ""}</span>
           {Number(shippingFee) > 0 && <span className="text-muted">배송비 {won(Number(shippingFee))}</span>}
           {hasOverseasShipping && <span className={chipClass("fee")}>배송비 미정</span>}
+          {holdPlan && remainingQuantity > 0 && <HoldPlanTag plan={holdPlan} />}
           {profit !== null && <span className={`font-semibold ${profitColor(profit)}`}>손익 {signedWon(profit)}</span>}
         </p>
         {/* 상태 칩만으로 부족한 날짜는 화면 읽기 프로그램용으로만 남긴다. */}
@@ -131,4 +137,13 @@ export function ItemCardContent({
 function statusDetail(isPhysical: boolean, date: Date, approx: boolean) {
   if (isPhysical) return `배송 완료 (발송일 ${formatShipDateLabel(date, approx)})`;
   return isShipmentOverdue(date, approx) ? `발송일 ${formatShipDateLabel(date, approx)}` : `발송예정 ${formatShipDateLabel(date, approx)} ${formatShipDDay(date, approx)}`;
+}
+
+// 상태 칩(배송 진행)과 헷갈리지 않게 보유 계획은 테두리만 있는 작은 표시로 구분한다.
+export function HoldPlanTag({ plan }: { plan: HoldPlan }) {
+  return (
+    <span className={`inline-flex shrink-0 items-center whitespace-nowrap rounded-full border px-2 py-0.5 text-xs font-semibold ${plan === "sell" ? "border-accent/50 text-accent-ink" : "border-line text-muted"}`}>
+      {holdPlanLabels[plan]}
+    </span>
+  );
 }

@@ -7,6 +7,8 @@ import { currentMonth, monthBudget, won } from "@/lib/budget";
 import { wonToManwon } from "@/lib/money";
 import { saveBudget, resetMonthlyBudget } from "@/lib/actions/budget";
 import { BudgetSummary } from "@/components/budget-summary";
+import { holdingSummary } from "@/lib/holdings";
+import { getItems } from "@/lib/items";
 import { LocalForm } from "@/components/local-form";
 import { BackButton } from "@/components/back-button";
 import { buttonClass, inputClass, linkClass } from "@/components/ui";
@@ -20,12 +22,16 @@ export default function BudgetPage({ searchParams }: { searchParams: { month?: s
   const router = useRouter(), data = currentData();
   const [message, setMessage] = useState("");
   const summary = monthBudget(data, month);
+  const sell = holdingSummary(getItems()).sell;
+  const sellEstimate = sell.expectedSale + (sell.cost - sell.pricedCost);
   const override = data.monthlyBudget.find(row => row.id === month);
   const rule = data.budgetRule.filter(row => row.id <= month).sort((a, b) => b.id.localeCompare(a.id))[0];
   return <div className="mx-auto max-w-2xl space-y-6 p-6">
     <BackButton href="/" /><h1 className="text-2xl font-bold">월별 예산</h1>
     <label className="block text-sm">확인할 월<input aria-label="확인할 월" type="month" value={month} onChange={event => { if (isBudgetMonth(event.target.value)) router.push(`/budget?month=${event.target.value}`); }} className={input} /></label>
     <BudgetSummary month={month} link={false} />
+    {/* 판매 예정은 아직 확정된 돈이 아니라 예산 계산에는 넣지 않고 참고로만 보여준다. */}
+    {sellEstimate > 0 && <p className="text-sm text-muted">판매 예정 품목이 모두 팔리면 약 {won(sellEstimate)} 회수 예상 (예상 판매가가 없으면 원가 기준)</p>}
     <details className="rounded-2xl border border-line bg-surface p-4 shadow-card" open={summary.amount === null}>
       <summary className="cursor-pointer font-medium">예산 설정</summary>
       <div className="mt-4 space-y-5">
