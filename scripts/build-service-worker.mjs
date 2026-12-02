@@ -5,7 +5,7 @@ async function files(dir) {
 }
 const buildId = (await readFile(".next/BUILD_ID", "utf8")).trim();
 const assets = (await files(".next/static")).filter(p => /\.(js|css|woff2?)$/.test(p)).map(p => p.replace(".next/", "/_next/"));
-const precache = ["/", "/manifest.webmanifest", "/favicon.ico", "/icons/192", "/icons/512", ...assets];
+const precache = ["/", "/manifest.webmanifest", "/favicon.ico", "/icons/icon-192.png", "/icons/icon-512.png", "/icons/icon-maskable-512.png", ...assets];
 const template = await readFile("scripts/service-worker.js", "utf8");
 // Git does not preserve empty directories in a fresh checkout.
 await mkdir("public", { recursive: true });
