@@ -888,3 +888,38 @@ test("장르 화면 캐릭터 필터: 칩을 골라도 좌우 스크롤 위치 �
   expect(box!.x).toBeGreaterThanOrEqual(rowBox!.x - 1);
   expect(box!.x + box!.width).toBeLessThanOrEqual(rowBox!.x + rowBox!.width + 1);
 });
+
+test("통계·발송 예정·예산의 달 이동은 화면을 다시 열지 않아 보던 위치가 그대로", async ({ page }) => {
+  await importFixture(page);
+  await page.goto("/stats");
+  const heading = page.getByRole("heading", { name: "월별 구매/판매 내역" });
+  await heading.evaluate((el) => window.scrollTo(0, el.getBoundingClientRect().top + window.scrollY - 40));
+  await page.waitForTimeout(200);
+  const before = await heading.evaluate((el) => el.getBoundingClientRect().top);
+  expect(await page.evaluate(() => window.scrollY)).toBeGreaterThan(0);
+  await page.getByRole("button", { name: "← 이전달" }).click();
+  await expect(page).toHaveURL(/\/stats\?month=/);
+  await page.waitForTimeout(300);
+  expect(Math.abs((await heading.evaluate((el) => el.getBoundingClientRect().top)) - before)).toBeLessThan(2);
+  await page.getByRole("button", { name: "다음달 →" }).click();
+  await page.waitForTimeout(300);
+  expect(Math.abs((await heading.evaluate((el) => el.getBoundingClientRect().top)) - before)).toBeLessThan(2);
+
+  await page.goto("/shipments");
+  await page.evaluate(() => window.scrollTo(0, 120));
+  const next = page.getByRole("button", { name: "다음달 →" });
+  const nextTop = await next.evaluate((el) => el.getBoundingClientRect().top);
+  await next.click();
+  await expect(page).toHaveURL(/month=/);
+  await page.waitForTimeout(300);
+  expect(Math.abs((await next.evaluate((el) => el.getBoundingClientRect().top)) - nextTop)).toBeLessThan(2);
+  await page.getByRole("button", { name: "목록", exact: true }).click();
+  await expect(page).toHaveURL(/view=list/);
+  await page.getByRole("button", { name: "달력", exact: true }).click();
+  await expect(page.getByRole("button", { name: "다음달 →" })).toBeVisible();
+
+  await page.goto("/budget");
+  await page.getByLabel("확인할 월").fill("2026-01");
+  await expect(page).toHaveURL(/month=2026-01/);
+  await expect(page.getByLabel("월별 예산 현황")).toContainText("1월 예산");
+});

@@ -8,6 +8,11 @@ export function navigate(href: string, replace = false) {
   window.history[replace ? "replaceState" : "pushState"](null, "", url.pathname + url.search + url.hash);
   window.dispatchEvent(new Event("expense-navigation"));
 }
+// 같은 화면 안에서 보기(달·필터 등)만 바꿀 때 쓴다. 화면을 다시 열면 스크롤이 맨 위로 가거나 그 주소에
+// 예전에 저장된 위치로 튀므로, 주소만 바꿔 뒤로가기·새로고침 때 같은 보기로 열리게만 한다.
+export function replaceUrlQuietly(href: string) {
+  try { window.history.replaceState(window.history.state, "", href); } catch { /* 주소를 못 바꿔도 화면은 이미 바뀌었다. */ }
+}
 const router = { push: (href: string) => navigate(href), replace: (href: string) => navigate(href, true), refresh: notifyChange, back: () => history.back() };
 export function useRouter() { return router; }
 export function usePathname() { return useContext(LocationContext).split("?")[0]; }

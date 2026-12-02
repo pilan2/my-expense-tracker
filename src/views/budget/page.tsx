@@ -1,6 +1,6 @@
 "use client";
 import { useState } from "react";
-import { useRouter } from "@/lib/local/navigation";
+import { replaceUrlQuietly } from "@/lib/local/navigation";
 import { currentData } from "@/lib/local/database";
 import { isBudgetMonth } from "@/lib/local/models";
 import { currentMonth, monthBudget, won } from "@/lib/budget";
@@ -18,8 +18,9 @@ const input = `${inputClass} w-full`;
 const button = buttonClass();
 
 export default function BudgetPage({ searchParams }: { searchParams: { month?: string } }) {
-  const month = searchParams.month && isBudgetMonth(searchParams.month) ? searchParams.month : currentMonth();
-  const router = useRouter(), data = currentData();
+  const [monthParam, setMonthParam] = useState(searchParams.month);
+  const month = monthParam && isBudgetMonth(monthParam) ? monthParam : currentMonth();
+  const data = currentData();
   const [message, setMessage] = useState("");
   const summary = monthBudget(data, month);
   const sell = holdingSummary(getItems()).sell;
@@ -28,7 +29,10 @@ export default function BudgetPage({ searchParams }: { searchParams: { month?: s
   const rule = data.budgetRule.filter(row => row.id <= month).sort((a, b) => b.id.localeCompare(a.id))[0];
   return <div className="mx-auto max-w-2xl space-y-6 p-6">
     <BackButton href="/" /><h1 className="text-2xl font-bold">월별 예산</h1>
-    <label className="block text-sm">확인할 월<input aria-label="확인할 월" type="month" value={month} onChange={event => { if (isBudgetMonth(event.target.value)) router.push(`/budget?month=${event.target.value}`); }} className={input} /></label>
+    <label className="block text-sm">확인할 월<input aria-label="확인할 월" type="month" value={month} onChange={event => {
+      // 월을 바꿔도 화면을 다시 열지 않아 스크롤이 튀지 않게 한다.
+      if (isBudgetMonth(event.target.value)) { setMonthParam(event.target.value); replaceUrlQuietly(`/budget?month=${event.target.value}`); }
+    }} className={input} /></label>
     <BudgetSummary month={month} link={false} />
     {/* 판매 예정은 아직 확정된 돈이 아니라 예산 계산에는 넣지 않고 참고로만 보여준다. */}
     {sellEstimate > 0 && <p className="text-sm text-muted">판매 예정 품목이 모두 팔리면 약 {won(sellEstimate)} 회수 예상 (예상 판매가가 없으면 원가 기준)</p>}

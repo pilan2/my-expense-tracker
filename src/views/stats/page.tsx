@@ -1,4 +1,7 @@
-import Link from "@/lib/local/navigation";
+"use client";
+
+import { useState } from "react";
+import Link, { replaceUrlQuietly } from "@/lib/local/navigation";
 import { getMonthlyTrends, getMonthlyTrendsByGenre, getGenreComparisonTrends } from "@/lib/trends";
 import { getPurchasesInMonth } from "@/lib/items";
 import { getSalesInMonth, calcSaleProfit } from "@/lib/sales";
@@ -95,7 +98,7 @@ export default  function StatsPage({
 }: {
   searchParams: { month?: string };
 }) {
-  const { month: monthParam } = searchParams;
+  const [monthParam, setMonthParam] = useState(searchParams.month);
   const parsed = parseMonthParam(monthParam);
   const now = new Date();
   const nowKey = now.getFullYear() * 12 + (now.getMonth() + 1);
@@ -118,6 +121,11 @@ export default  function StatsPage({
   const prev = shiftMonth(year, month, -1);
   const next = shiftMonth(year, month, 1);
   const isNextMonthInFuture = next.year * 12 + next.month > nowKey;
+  // 달을 바꿀 때 화면을 다시 열지 않아야 보던 위치(월별 내역)에서 스크롤이 튀지 않는다.
+  function moveMonth(target: { year: number; month: number }) {
+    setMonthParam(monthParamString(target.year, target.month));
+    replaceUrlQuietly(monthHref(target.year, target.month));
+  }
   const monthGroups = groupByGenreCharacterSeries(monthPurchases, monthSales, orderMaps);
   const monthTotals = monthGroups.reduce(
     (acc, g) => ({ purchaseTotal: acc.purchaseTotal + g.purchaseTotal, saleTotal: acc.saleTotal + g.saleTotal }),
@@ -144,18 +152,18 @@ export default  function StatsPage({
           <div>
             <h2 className="mb-4 text-lg font-semibold">월별 구매/판매 내역</h2>
             <div className="mb-4 flex items-center justify-between text-sm">
-              <Link href={monthHref(prev.year, prev.month)} className={linkClass}>
+              <button type="button" onClick={() => moveMonth(prev)} className={linkClass}>
                 ← 이전달
-              </Link>
+              </button>
               <p className="font-medium">
                 {year}년 {month}월
               </p>
               {isNextMonthInFuture ? (
                 <span className="text-neutral-300 dark:text-neutral-700">다음달 →</span>
               ) : (
-                <Link href={monthHref(next.year, next.month)} className={linkClass}>
+                <button type="button" onClick={() => moveMonth(next)} className={linkClass}>
                   다음달 →
-                </Link>
+                </button>
               )}
             </div>
 

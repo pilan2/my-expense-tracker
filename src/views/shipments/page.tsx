@@ -1,4 +1,7 @@
-import Link from "@/lib/local/navigation";
+"use client";
+
+import { useState } from "react";
+import Link, { replaceUrlQuietly } from "@/lib/local/navigation";
 import { getShipmentsInMonth, getUpcomingShipments, getShipmentsOnDate } from "@/lib/items";
 import { getMonthGrid, shiftMonth } from "@/lib/calendar";
 import { parseMonthParam, monthParamString } from "@/lib/month";
@@ -23,8 +26,19 @@ export default  function ShipmentsPage({
 }: {
   searchParams: { view?: string; month?: string; date?: string };
 }) {
-  const { view: viewParam, month: monthParam, date: dateParam } = searchParams;
+  const { date: dateParam } = searchParams;
+  const [viewParam, setViewParam] = useState(searchParams.view);
+  const [monthParam, setMonthParam] = useState(searchParams.month);
   const view = viewParam === "list" ? "list" : viewParam === "day" ? "day" : "calendar";
+  // 달력·목록 전환과 달 이동은 화면을 다시 열지 않고 바꿔 스크롤이 튀지 않게 한다.
+  function showView(next: "calendar" | "list") {
+    setViewParam(next);
+    replaceUrlQuietly(next === "list" ? "/shipments?view=list" : monthParam ? `/shipments?view=calendar&month=${monthParam}` : "/shipments?view=calendar");
+  }
+  function showMonth(year: number, month: number) {
+    setMonthParam(monthParamString(year, month));
+    replaceUrlQuietly(monthHref(year, month));
+  }
   const { year: backYear, month: backMonth } = parseMonthParam(monthParam);
 
   return (
@@ -38,18 +52,22 @@ export default  function ShipmentsPage({
           </Link>
         ) : (
           <div className="flex gap-1 rounded-md border border-neutral-200 p-1 text-sm dark:border-neutral-800">
-            <Link
-              href="/shipments?view=calendar"
-              className={`rounded px-3 py-1 ${view === "calendar" ? "bg-accent text-on-accent" : ""}`}
+            <button
+              type="button"
+              aria-pressed={view === "calendar"}
+              onClick={() => showView("calendar")}
+              className={`min-h-9 rounded px-3 py-1 ${view === "calendar" ? "bg-accent text-on-accent" : ""}`}
             >
               달력
-            </Link>
-            <Link
-              href="/shipments?view=list"
-              className={`rounded px-3 py-1 ${view === "list" ? "bg-accent text-on-accent" : ""}`}
+            </button>
+            <button
+              type="button"
+              aria-pressed={view === "list"}
+              onClick={() => showView("list")}
+              className={`min-h-9 rounded px-3 py-1 ${view === "list" ? "bg-accent text-on-accent" : ""}`}
             >
               목록
-            </Link>
+            </button>
           </div>
         )}
       </div>
@@ -62,14 +80,14 @@ export default  function ShipmentsPage({
         </div>
       )}
 
-      {view === "calendar" && <CalendarView monthParam={monthParam} />}
+      {view === "calendar" && <CalendarView monthParam={monthParam} onMonthChange={showMonth} />}
       {view === "list" && <ListView />}
       {view === "day" && dateParam && <DayView dateStr={dateParam} />}
     </div>
   );
 }
 
- function CalendarView({ monthParam }: { monthParam?: string }) {
+ function CalendarView({ monthParam, onMonthChange }: { monthParam?: string; onMonthChange: (year: number, month: number) => void }) {
   const parsed = parseMonthParam(monthParam);
   const now = new Date();
   const nowKey = now.getFullYear() * 12 + (now.getMonth() + 1);
@@ -106,16 +124,16 @@ export default  function ShipmentsPage({
         {isPrevMonthInPast ? (
           <span className="text-sm text-neutral-300 dark:text-neutral-700">← 이전달</span>
         ) : (
-          <Link href={monthHref(prev.year, prev.month)} className={linkClass}>
+          <button type="button" onClick={() => onMonthChange(prev.year, prev.month)} className={linkClass}>
             ← 이전달
-          </Link>
+          </button>
         )}
         <p className="font-medium">
           {year}년 {month}월
         </p>
-        <Link href={monthHref(next.year, next.month)} className={linkClass}>
+        <button type="button" onClick={() => onMonthChange(next.year, next.month)} className={linkClass}>
           다음달 →
-        </Link>
+        </button>
       </div>
 
       <div className="mb-1 grid grid-cols-7 gap-1 text-center text-xs font-medium text-neutral-500">
