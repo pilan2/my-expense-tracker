@@ -7,7 +7,7 @@ export type ItemDraftValues = {
   expectedShipDate: string; expectedShipMonth: string; shipDateApprox: boolean;
   purchaseLink: string; memo: string;
   // 보유 계획 이전에 만든 임시저장에는 없을 수 있다.
-  holdPlan?: string; expectedSalePrice?: string;
+  holdPlan?: string;
 };
 export type ItemDraft = { revision: number; values: ItemDraftValues | null; image: Blob | null };
 export function itemDraftKey(sameAsItemId?: string, checklistEntryId?: string) {

@@ -813,7 +813,7 @@ test("사진 그리드에서 품목을 보고 뒤로 오면 누르기 전 위치
   expect(Math.abs(after - before)).toBeLessThan(4);
 });
 
-test("보유 계획: 판매 예정·예상 판매가 입력, 상세에서 바로 변경, 목록에서 한꺼번에 지정, 홈 요약", async ({ page }) => {
+test("보유 계획: 판매 예정 입력, 상세에서 바로 변경, 목록에서 한꺼번에 지정, 홈 요약", async ({ page }) => {
   await importFixture(page);
   await page.goto("/items/new");
   await page.getByRole("button", { name: "장르", exact: true }).click();
@@ -823,18 +823,19 @@ test("보유 계획: 판매 예정·예상 판매가 입력, 상세에서 바로
   await page.locator('input[name="price"]').fill("1");
   await page.getByLabel("현물로 보유 중").check();
   await page.getByRole("group", { name: "보유 계획" }).getByRole("button", { name: "판매 예정" }).click();
-  await page.locator('input[name="expectedSalePrice"]').fill("1.5");
+  await expect(page.locator('input[name="expectedSalePrice"]')).toHaveCount(0);
   await page.getByRole("button", { name: "저장", exact: true }).click();
   await expect(page.getByRole("heading", { name: "전체 품목", exact: true })).toBeVisible();
   const card = page.getByRole("link").filter({ hasText: "팔 예정인 인형" });
   await expect(card).toContainText("판매 예정");
   await card.click();
-  await expect(page.getByText("15,000원 × 1개")).toBeVisible();
-  await expect(page.getByText("(예상 +5,000원)")).toBeVisible();
+  await expect(page.getByText("예상 판매가")).toHaveCount(0);
+  await expect(page.getByRole("group", { name: "보유 계획" }).getByRole("button", { name: "판매 예정" })).toHaveAttribute("aria-pressed", "true");
   await page.goto("/");
   const summary = page.getByRole("region", { name: "보유 중인 품목" });
   await expect(summary).toContainText("판매 예정 1개");
-  await expect(summary).toContainText("예상 판매 15,000원");
+  await expect(summary).toContainText("10,000원");
+  await expect(summary).not.toContainText("예상");
   await expect(summary).toContainText("미정 1개");
 
   await page.goto("/items");

@@ -24,7 +24,6 @@ export default function BudgetPage({ searchParams }: { searchParams: { month?: s
   const [message, setMessage] = useState("");
   const summary = monthBudget(data, month);
   const sell = holdingSummary(getItems()).sell;
-  const sellEstimate = sell.expectedSale + (sell.cost - sell.pricedCost);
   const override = data.monthlyBudget.find(row => row.id === month);
   const rule = data.budgetRule.filter(row => row.id <= month).sort((a, b) => b.id.localeCompare(a.id))[0];
   return <div className="mx-auto max-w-2xl space-y-6 p-6">
@@ -35,7 +34,7 @@ export default function BudgetPage({ searchParams }: { searchParams: { month?: s
     }} className={input} /></label>
     <BudgetSummary month={month} link={false} />
     {/* 판매 예정은 아직 확정된 돈이 아니라 예산 계산에는 넣지 않고 참고로만 보여준다. */}
-    {sellEstimate > 0 && <p className="text-sm text-muted">판매 예정 품목이 모두 팔리면 약 {won(sellEstimate)} 회수 예상 (예상 판매가가 없으면 원가 기준)</p>}
+    {sell.cost > 0 && <p className="text-sm text-muted">판매 예정 품목 원가 {won(sell.cost)} · 팔리면 돌려받을 수 있는 금액이에요</p>}
     <details className="rounded-2xl border border-line bg-surface p-4 shadow-card" open={summary.amount === null}>
       <summary className="cursor-pointer font-medium">예산 설정</summary>
       <div className="mt-4 space-y-5">

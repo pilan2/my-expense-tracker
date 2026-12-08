@@ -6,7 +6,7 @@ export type Item = {
   expectedShipDate: Date | null; shipDateApprox: boolean; purchaseLink: string | null;
   memo: string | null; imageUrl: string | null; shippingGroupId: string | null;
   productGroupId: string | null;
-  holdPlan: HoldPlan | null; expectedSalePrice: number | null;
+  holdPlan: HoldPlan | null;
   createdAt: Date; updatedAt: Date;
 };
 // 아직 안 판 품목을 곧 팔 것(판매 예정)과 계속 가질 것(소장)으로 나눈다. null은 미정.
@@ -50,7 +50,7 @@ export function upgradeStoredData(data: Data): Data {
     wish: data.wish === undefined ? [] : data.wish };
 }
 // 나중에 추가된 품목 필드는 이전 저장본·백업에 없으므로 빈 값(묶음 없음, 보유 계획 미정)으로 채운다.
-const laterItemFields = { productGroupId: null, holdPlan: null, expectedSalePrice: null } as const;
+const laterItemFields = { productGroupId: null, holdPlan: null } as const;
 export function withItemDefaults<T>(item: T): T {
   if (!item || typeof item !== "object") return item;
   const missing = Object.entries(laterItemFields).filter(([key]) => !(key in item));
@@ -63,7 +63,7 @@ export const schema: Record<Table, Record<string, string>> = {
   budgetRule: { id: "string", amount: "money", createdAt: "date" },
   monthlyBudget: { id: "string", amount: "money", createdAt: "date" },
   wish: { id: "string", title: "string", month: "string", price: "money", quantity: "positive", shippingFee: "money", reason: "string?", priority: "positive", deadline: "date?", purchaseLink: "string?", status: "wishStatus", itemId: "string?", createdAt: "date" },
-  item: { id: "string", genre: "string", character: "string", series: "string?", itemType: "string", detail: "string", quantity: "positive", price: "money", purchasedAt: "date?", hasOverseasShipping: "boolean", shippingFee: "money", maker: "string?", organizer: "string?", isPhysical: "boolean", expectedShipDate: "date?", shipDateApprox: "boolean", purchaseLink: "string?", memo: "string?", imageUrl: "string?", shippingGroupId: "string?", productGroupId: "string?", holdPlan: "holdPlan?", expectedSalePrice: "money?", createdAt: "date", updatedAt: "date" },
+  item: { id: "string", genre: "string", character: "string", series: "string?", itemType: "string", detail: "string", quantity: "positive", price: "money", purchasedAt: "date?", hasOverseasShipping: "boolean", shippingFee: "money", maker: "string?", organizer: "string?", isPhysical: "boolean", expectedShipDate: "date?", shipDateApprox: "boolean", purchaseLink: "string?", memo: "string?", imageUrl: "string?", shippingGroupId: "string?", productGroupId: "string?", holdPlan: "holdPlan?", createdAt: "date", updatedAt: "date" },
   sale: { id: "string", itemId: "string", quantitySold: "positive", saleAmount: "money", saleDate: "date?", createdAt: "date" },
   genre: { id: "string", name: "string", order: "integer", createdAt: "date" },
   character: { id: "string", name: "string", order: "integer", genreId: "string", createdAt: "date" },

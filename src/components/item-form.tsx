@@ -36,7 +36,6 @@ export type ItemFormDefaults = {
   purchaseLink: string;
   memo: string;
   holdPlan?: string;
-  expectedSalePrice?: string;
   imageUrl: string | null;
 };
 
@@ -156,7 +155,7 @@ export function ItemForm({
       hasOverseasShipping: form.get("hasOverseasShipping") === "on", maker: text("maker"), organizer: text("organizer"),
       isPhysical: form.get("isPhysical") === "on", expectedShipDate: text("expectedShipDate"), expectedShipMonth: text("expectedShipMonth"),
       shipDateApprox: text("shipDateApprox") === "true", purchaseLink: text("purchaseLink"), memo: text("memo"),
-      holdPlan: text("holdPlan"), expectedSalePrice: text("expectedSalePrice"),
+      holdPlan: text("holdPlan"),
     }, draftImage);
   }
   // React로 바뀐 숨김 필드와 수량 버튼도 DOM 갱신 후의 값을 저장한다.
@@ -333,11 +332,6 @@ export function ItemForm({
           <input type="hidden" name="holdPlan" value={holdPlan} />
         </div>
 
-        {holdPlan === "sell" && (
-          <Field label="예상 판매가 (1개, 만원)">
-            <ManwonInput name="expectedSalePrice" defaultValue={defaultValues?.expectedSalePrice} className={inputClass} />
-          </Field>
-        )}
 
       </FormSection>
 

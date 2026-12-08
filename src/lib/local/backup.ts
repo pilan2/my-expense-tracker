@@ -24,7 +24,7 @@ export function parseBackup(input: unknown): { data: Data; images: Map<string, s
       const item = object(value);
       const imageId = item.imageUrl ? `local-image:${crypto.randomUUID()}` : null;
       if (imageId) images.set(imageId, String(item.imageUrl));
-      data.item.push(normalizeRow("item", { series: null, shippingFee: 0, maker: null, organizer: null, purchasedAt: null, expectedShipDate: null, purchaseLink: null, memo: null, shipDateApprox: false, shippingGroupId: null, productGroupId: null, holdPlan: null, expectedSalePrice: null, ...item, imageUrl: imageId }));
+      data.item.push(normalizeRow("item", { series: null, shippingFee: 0, maker: null, organizer: null, purchasedAt: null, expectedShipDate: null, purchaseLink: null, memo: null, shipDateApprox: false, shippingGroupId: null, productGroupId: null, holdPlan: null, ...item, imageUrl: imageId }));
       if (!Array.isArray(item.sales)) throw new Error("기존 백업에 판매 이력이 누락되어 있습니다.");
       for (const sale of item.sales) data.sale.push(normalizeRow("sale", { ...object(sale), itemId: item.id }));
     }
