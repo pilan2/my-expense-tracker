@@ -11,6 +11,7 @@ import { itemHref } from "@/lib/nav";
 import { won } from "@/lib/money";
 import { EmptyState, buttonClass } from "@/components/ui";
 import { formatDate } from "@/lib/dday";
+import { KeepAwakeToggle } from "@/components/keep-awake-toggle";
 
 export default  function EventDetailPage({ params }: { params: { id: string } }) {
   const { id } = params;
@@ -30,10 +31,15 @@ export default  function EventDetailPage({ params }: { params: { id: string } })
   return (
     <div className="box-border mx-auto w-full max-w-xl overflow-x-hidden p-6">
       <BackButton href="/events" />
-      <h1 className="mb-1 text-xl font-semibold">{event.name}</h1>
-      <p className="mb-6 text-sm text-neutral-500">
-        {event.date ? formatDate(event.date) : "날짜 미정"}
-      </p>
+      <div className="mb-6 flex items-start justify-between gap-3">
+        <div className="min-w-0">
+          <h1 className="mb-1 text-xl font-semibold">{event.name}</h1>
+          <p className="text-sm text-neutral-500">
+            {event.date ? formatDate(event.date) : "날짜 미정"}
+          </p>
+        </div>
+        <KeepAwakeToggle />
+      </div>
 
       <ChecklistItemForm
         action={addChecklistItem.bind(null, event.id)}

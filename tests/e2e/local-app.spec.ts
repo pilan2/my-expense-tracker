@@ -1123,3 +1123,32 @@ test("백업: 공유를 못 하는 기기에서는 공유하기 버튼이 없다
   await expect(page.getByRole("button", { name: "다운로드", exact: true })).toBeVisible();
   await expect(page.getByRole("button", { name: /^공유하기/ })).toHaveCount(0);
 });
+
+test("행사 화면 켜두기: 켜면 화면 잠금을 요청하고, 기억했다가 다시 들어와도 켜지며, 화면을 떠나면 푼다", async ({ page }) => {
+  await page.addInitScript(() => {
+    const w = window as unknown as { wake: { requested: number; released: number } };
+    w.wake = { requested: 0, released: 0 };
+    Object.defineProperty(navigator, "wakeLock", { value: { request: async () => {
+      w.wake.requested++;
+      const sentinel = { released: false, release: async () => { if (!sentinel.released) { sentinel.released = true; w.wake.released++; } } };
+      return sentinel;
+    } } });
+  });
+  await importFixture(page);
+  const wake = () => page.evaluate(() => (window as unknown as { wake: { requested: number; released: number } }).wake);
+  await page.goto("/events/event-1");
+  const toggle = page.getByRole("button", { name: "화면 켜두기" });
+  await expect(toggle).toHaveAttribute("aria-pressed", "false");
+  expect((await wake()).requested).toBe(0);
+  await toggle.click();
+  await expect(toggle).toHaveAttribute("aria-pressed", "true");
+  await expect.poll(async () => (await wake()).requested).toBe(1);
+
+  await tab(page, "홈").click();
+  await expect.poll(async () => (await wake()).released).toBe(1);
+  await page.goto("/events/event-1");
+  await expect(page.getByRole("button", { name: "화면 켜두기" })).toHaveAttribute("aria-pressed", "true");
+  await expect.poll(async () => (await wake()).requested).toBe(1);
+  await page.getByRole("button", { name: "화면 켜두기" }).click();
+  await expect.poll(async () => (await wake()).released).toBe(1);
+});
