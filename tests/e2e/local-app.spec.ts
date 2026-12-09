@@ -951,3 +951,36 @@ test("발송 달력: 지난 달은 아직 수령하지 않은 품목이 남은 �
   await page.goto(`/shipments?view=calendar&month=${tooOld.getFullYear()}-${String(tooOld.getMonth() + 1).padStart(2, "0")}`);
   await expect(page.getByText(label(0), { exact: true })).toBeVisible();
 });
+
+test("발송 달력: 좌우로 밀어 달을 넘기고, 세로로 움직이거나 막힌 쪽으로 밀면 그대로", async ({ page }) => {
+  await importFixture(page);
+  await page.goto("/shipments");
+  const now = new Date();
+  const label = (offset: number) => { const d = new Date(now.getFullYear(), now.getMonth() + offset, 1); return `${d.getFullYear()}년 ${d.getMonth() + 1}월`; };
+  const calendar = page.getByRole("group", { name: /달력$/ });
+  async function swipe(dx: number, dy = 0) {
+    const box = (await calendar.boundingBox())!;
+    const x = box.x + box.width / 2, y = box.y + box.height / 2;
+    const init = { pointerType: "touch", pointerId: 7, isPrimary: true };
+    await calendar.dispatchEvent("pointerdown", { ...init, clientX: x, clientY: y });
+    await calendar.dispatchEvent("pointermove", { ...init, clientX: x + dx / 2, clientY: y + dy / 2 });
+    await calendar.dispatchEvent("pointerup", { ...init, clientX: x + dx, clientY: y + dy });
+  }
+  await expect(page.getByText(label(0), { exact: true })).toBeVisible();
+  await swipe(-150);
+  await expect(page.getByText(label(1), { exact: true })).toBeVisible();
+  await expect(page).toHaveURL(/month=/);
+  await swipe(-150);
+  await expect(page.getByText(label(2), { exact: true })).toBeVisible();
+  await swipe(150);
+  await expect(page.getByText(label(1), { exact: true })).toBeVisible();
+  // 짧게 밀거나 세로로 움직인 건 넘기지 않는다.
+  await swipe(-30);
+  await swipe(-80, 200);
+  await expect(page.getByText(label(1), { exact: true })).toBeVisible();
+  await swipe(150);
+  await expect(page.getByText(label(0), { exact: true })).toBeVisible();
+  // 지난 달에 미수령 품목이 없으면 이전달 쪽으로 밀어도 넘어가지 않는다.
+  await swipe(150);
+  await expect(page.getByText(label(0), { exact: true })).toBeVisible();
+});

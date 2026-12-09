@@ -150,3 +150,11 @@ body {
   word-break: keep-all;
   overflow-wrap: break-word;
 }
+
+/* 달을 넘기면 넘긴 방향에서 새 달이 들어오는 것처럼 보이게 한다. 움직임 줄이기 설정이면 생략. */
+@media (prefers-reduced-motion: no-preference) {
+  .slide-in-next { animation: slide-in-next 180ms ease-out; }
+  .slide-in-prev { animation: slide-in-prev 180ms ease-out; }
+}
+@keyframes slide-in-next { from { transform: translateX(32px); opacity: 0.3; } }
+@keyframes slide-in-prev { from { transform: translateX(-32px); opacity: 0.3; } }

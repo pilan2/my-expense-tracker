@@ -5,6 +5,7 @@ import Link, { replaceUrlQuietly } from "@/lib/local/navigation";
 import { getShipmentsInMonth, getUpcomingShipments, getShipmentsOnDate } from "@/lib/items";
 import { getMonthGrid, shiftMonth } from "@/lib/calendar";
 import { parseMonthParam, monthParamString } from "@/lib/month";
+import { useHorizontalSwipe } from "@/lib/use-horizontal-swipe";
 import { BackButton } from "@/components/back-button";
 import { ItemCardWithDelivery } from "@/components/item-card-with-delivery";
 import { itemHref } from "@/lib/nav";
@@ -89,6 +90,7 @@ export default  function ShipmentsPage({
 
  function CalendarView({ monthParam, onMonthChange }: { monthParam?: string; onMonthChange: (year: number, month: number) => void }) {
   const parsed = parseMonthParam(monthParam);
+  const [slideFrom, setSlideFrom] = useState<"prev" | "next" | null>(null);
   const now = new Date();
   const nowKey = now.getFullYear() * 12 + (now.getMonth() + 1);
   // 지난 달은 아직 수령하지 않은(배송이 오래 걸리는) 품목이 남아 있는 달까지만 볼 수 있게 한다.
@@ -119,21 +121,32 @@ export default  function ShipmentsPage({
 
   const isCurrentMonth = now.getFullYear() === year && now.getMonth() + 1 === month;
 
+  function go(direction: "prev" | "next") {
+    const target = direction === "prev" ? prev : next;
+    setSlideFrom(direction);
+    onMonthChange(target.year, target.month);
+  }
+  const swipe = useHorizontalSwipe({ onPrev: () => go("prev"), onNext: () => go("next"), canPrev: canGoPrev });
+
   return (
     <>
       <div className="mb-4 flex items-center justify-between">
-        <button type="button" disabled={!canGoPrev} onClick={() => onMonthChange(prev.year, prev.month)}
+        <button type="button" disabled={!canGoPrev} onClick={() => go("prev")}
           className={canGoPrev ? linkClass : "inline-flex min-h-11 items-center text-sm text-neutral-300 dark:text-neutral-700"}>
           ← 이전달
         </button>
         <p className="font-medium">
           {year}년 {month}월
         </p>
-        <button type="button" onClick={() => onMonthChange(next.year, next.month)} className={linkClass}>
+        <button type="button" onClick={() => go("next")} className={linkClass}>
           다음달 →
         </button>
       </div>
 
+      {/* 달력 위를 좌우로 밀어도 달을 넘길 수 있다. */}
+      <div role="group" aria-label={`${year}년 ${month}월 달력`} {...swipe.handlers}
+        className={`touch-pan-y select-none ${swipe.offset ? "" : "transition-transform duration-150"}`} style={{ transform: swipe.offset ? `translateX(${swipe.offset}px)` : undefined }}>
+      <div key={currentMonthParam} className={slideFrom ? `slide-in-${slideFrom}` : undefined}>
       <div className="mb-1 grid grid-cols-7 gap-1 text-center text-xs font-medium text-neutral-500">
         {WEEKDAYS.map((d) => (
           <div key={d}>{d}</div>
@@ -184,6 +197,8 @@ export default  function ShipmentsPage({
             })}
           </div>
         ))}
+      </div>
+      </div>
       </div>
 
       {approxItems.length > 0 && (
