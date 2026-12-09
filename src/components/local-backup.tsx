@@ -4,7 +4,7 @@ import { currentData } from "@/lib/local/database";
 import { EventRecovery } from "./event-recovery";
 import { BackButton } from "./back-button";
 import { LocalForm } from "./local-form";
-import { parseBackup, restoreParsedBackup, exportBackupWithRevision, downloadJson } from "@/lib/local/backup";
+import { parseBackup, restoreParsedBackup, exportBackupWithRevision, downloadJson, shareableBackupFile, canShareBackupFile } from "@/lib/local/backup";
 import { recordBackup } from "@/lib/local/backup-status";
 import { BackupStatusSummary } from "./backup-status";
 import { buttonClass, linkClass } from "@/components/ui";
@@ -18,6 +18,10 @@ export default function LocalBackup() {
   const [reading, setReading] = useState(false);
   const [persistent, setPersistent] = useState("");
   const [persistedChanged, setPersistedChanged] = useState(0);
+  const [canShare] = useState(canShareBackupFile);
+  // 공유 창은 버튼을 누른 직후에만 열 수 있어, 사진이 많아 파일 만들기가 오래 걸리면 거절된다.
+  // 그때는 만든 파일을 들고 있다가 한 번 더 누르면 바로 공유한다.
+  const [readyToShare, setReadyToShare] = useState<{ file: File; revision: number; summary: string }>();
   return <div className="mx-auto max-w-xl space-y-6 p-6">
     <BackButton href="/more" /><h1 className="text-xl font-semibold">백업 및 기기 저장</h1>
     <BackupStatusSummary persistedChanged={persistedChanged} />
@@ -31,7 +35,36 @@ export default function LocalBackup() {
     }} className="rounded-2xl border border-line bg-surface p-4 shadow-card">
       <h2 className="mb-1 font-bold">전체 백업 다운로드</h2>
       <p className="mb-3 text-sm text-muted">사진 포함 모든 기록 · 품목 {data.item.length}개 · 행사 {data.event.length}개 · 체크리스트 {data.eventChecklistItem.length}개</p>
-      <button type="submit" className={buttonClass()}>다운로드</button>
+      <div className="flex flex-wrap gap-2">
+        <button type="submit" className={buttonClass(canShare ? "secondary" : "primary")}>다운로드</button>
+        {canShare && <button type="button" className={buttonClass()} onClick={async () => {
+          setMessage("");
+          let prepared = readyToShare;
+          if (!prepared) {
+            const { backup: exported, revision } = await exportBackupWithRevision();
+            const file = shareableBackupFile(exported);
+            if (!file) { setMessage("이 기기에서는 공유할 수 없어요. 다운로드를 이용해 주세요."); return; }
+            prepared = { file, revision, summary: `품목 ${exported.data.item.length}개 · 사진 ${Object.keys(exported.images).length}개` };
+          }
+          try {
+            await navigator.share({ files: [prepared.file], title: "가계부 백업" });
+          } catch (cause) {
+            const name = cause instanceof DOMException ? cause.name : "";
+            if (name === "AbortError") { setReadyToShare(undefined); return; }
+            if (name === "NotAllowedError" && !readyToShare) {
+              setReadyToShare(prepared);
+              setMessage("백업 파일을 준비했어요. 공유하기를 한 번 더 눌러 주세요.");
+              return;
+            }
+            setReadyToShare(undefined);
+            setMessage("공유하지 못했어요. 다운로드를 이용해 주세요.");
+            return;
+          }
+          setReadyToShare(undefined);
+          await recordBackup(prepared.revision);
+          setMessage(`백업 파일을 공유했습니다: ${prepared.summary}. 받은 곳에 파일이 저장됐는지 확인해 주세요.`);
+        }}>공유하기 (드라이브·카톡 등)</button>}
+      </div>
     </LocalForm>
     <LocalForm action={async () => {
       if (!backup) throw new Error("백업 파일을 선택해주세요.");
@@ -41,7 +74,7 @@ export default function LocalBackup() {
     }} className="space-y-3 rounded-2xl border border-loss/40 bg-surface p-4">
       <h2 className="font-bold">백업 불러오기</h2>
       <p className="text-sm text-muted">현재 기기의 데이터가 파일 내용으로 모두 바뀌어요.</p>
-      <input aria-label="백업 파일" type="file" accept=".json,application/json" onChange={async event => {
+      <input aria-label="백업 파일" type="file" accept=".json,application/json,.txt,text/plain" onChange={async event => {
         const selected = ++selection.current;
         const file = event.target.files?.[0]; setBackup(undefined); setError(""); setMessage("");
         if (!file) { setReading(false); return; }

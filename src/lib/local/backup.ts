@@ -91,11 +91,29 @@ export async function exportBackupWithRevision() {
   return { backup: { schemaVersion: 3, exportedAt: new Date().toISOString(), data, images }, revision };
 }
 
+const backupFileName = () => `expense-tracker-backup-${todayString()}`;
+
 export function downloadJson(value: unknown) {
   const url = URL.createObjectURL(new Blob([JSON.stringify(value, null, 2)], { type: "application/json" }));
   const anchor = document.createElement("a");
   anchor.href = url;
-  anchor.download = `expense-tracker-backup-${todayString()}.json`;
+  anchor.download = `${backupFileName()}.json`;
   document.body.appendChild(anchor); anchor.click(); anchor.remove();
   setTimeout(() => URL.revokeObjectURL(url), 60000);
+}
+
+// 안드로이드 크롬은 공유 창으로 보낼 수 있는 파일 형식이 정해져 있어 .json이 막히면 같은 내용을
+// .txt로 보낸다. 불러오기는 내용으로 검사하므로 확장자와 상관없이 읽힌다.
+export function shareableBackupFile(value: unknown): File | null {
+  if (typeof navigator === "undefined" || typeof navigator.canShare !== "function") return null;
+  const text = JSON.stringify(value, null, 2);
+  for (const [extension, type] of [["json", "application/json"], ["txt", "text/plain"]] as const) {
+    const file = new File([text], `${backupFileName()}.${extension}`, { type });
+    try { if (navigator.canShare({ files: [file] })) return file; } catch { /* 다음 형식으로 시도 */ }
+  }
+  return null;
+}
+
+export function canShareBackupFile() {
+  return shareableBackupFile({}) !== null;
 }

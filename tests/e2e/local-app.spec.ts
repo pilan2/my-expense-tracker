@@ -1088,3 +1088,38 @@ test("발송 달력: 날짜를 누르면 달력 아래에 그날 품목이 펼�
   await page.goto(`/shipments?view=day&date=${month}-12`);
   await expect(panel).toContainText("12일 발송 품목");
 });
+
+test("백업: 공유 창으로 보내기, 거절되면 한 번 더 눌러 공유, .txt로 받은 백업도 불러오기", async ({ page }) => {
+  await page.addInitScript(() => {
+    const w = window as unknown as { shared: { name: string; type: string; text: string }[]; shareCalls: number };
+    w.shared = []; w.shareCalls = 0;
+    // 안드로이드 크롬처럼 .json은 거절하고 .txt만 공유할 수 있는 기기로 흉내 낸다.
+    navigator.canShare = (data?: ShareData) => !!data?.files?.every((file) => file.name.endsWith(".txt"));
+    navigator.share = async (data?: ShareData) => {
+      w.shareCalls++;
+      if (w.shareCalls === 1) throw new DOMException("activation expired", "NotAllowedError");
+      for (const file of data?.files ?? []) w.shared.push({ name: file.name, type: file.type, text: await file.text() });
+    };
+  });
+  await importFixture(page);
+  await page.goto("/backup");
+  const share = page.getByRole("button", { name: /^공유하기/ });
+  await share.click();
+  await expect(page.getByText("백업 파일을 준비했어요. 공유하기를 한 번 더 눌러 주세요.")).toBeVisible();
+  await share.click();
+  await expect(page.getByText(/^백업 파일을 공유했습니다: 품목 1개 · 사진 1개/)).toBeVisible();
+  const shared = await page.evaluate(() => (window as unknown as { shared: { name: string; type: string; text: string }[] }).shared);
+  expect(shared).toHaveLength(1);
+  expect(shared[0].name).toMatch(/^expense-tracker-backup-\d{4}-\d{2}-\d{2}\.txt$/);
+  expect(shared[0].type).toBe("text/plain");
+
+  await page.getByLabel("백업 파일").setInputFiles({ name: shared[0].name, mimeType: "text/plain", buffer: Buffer.from(shared[0].text) });
+  await expect(page.getByText("품목 1개 · 판매 0개 · 행사 1개 · 체크리스트 1개 · 사진 1개")).toBeVisible();
+});
+
+test("백업: 공유를 못 하는 기기에서는 공유하기 버튼이 없다", async ({ page }) => {
+  await page.addInitScript(() => { Object.defineProperty(navigator, "canShare", { value: undefined }); });
+  await page.goto("/backup");
+  await expect(page.getByRole("button", { name: "다운로드", exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: /^공유하기/ })).toHaveCount(0);
+});
