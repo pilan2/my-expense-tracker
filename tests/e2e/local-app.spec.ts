@@ -1055,3 +1055,36 @@ test("품목 목록을 내려도 검색창과 상태 칩은 화면 위에 남는
   // 페이지가 옆으로 밀리지 않는다.
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
 });
+
+test("발송 달력: 날짜를 누르면 달력 아래에 그날 품목이 펼쳐지고, 상세에서 돌아와도 그대로", async ({ page }) => {
+  const now = new Date();
+  const day = new Date(Date.UTC(now.getFullYear(), now.getMonth() + 1, 12));
+  const month = `${day.getUTCFullYear()}-${String(day.getUTCMonth() + 1).padStart(2, "0")}`;
+  const m = day.getUTCMonth() + 1;
+  await importFixture(page, (db) => {
+    db.item.create({ data: { id: "day-item", genre: "장르", character: "날짜캐릭터", itemType: "인형", detail: "12일 발송 품목", quantity: 1, price: 1000, purchasedAt: new Date(), expectedShipDate: day, shipDateApprox: false } });
+  });
+  await page.goto(`/shipments?view=calendar&month=${month}`);
+  const dayButton = page.getByRole("button", { name: `${m}월 12일 발송 1개` });
+  await dayButton.click();
+  await expect(dayButton).toHaveAttribute("aria-pressed", "true");
+  const panel = page.getByRole("region", { name: `${m}월 12일 발송 예정` });
+  await expect(panel).toContainText("12일 발송 품목");
+  await expect(page).toHaveURL(new RegExp(`/shipments\\?view=calendar&month=${month}&date=${month}-12$`));
+
+  await panel.getByRole("link").filter({ hasText: "12일 발송 품목" }).click();
+  await expect(page).toHaveURL(/\/items\/day-item/);
+  await page.getByRole("link", { name: "← 뒤로가기" }).click();
+  await expect(panel).toContainText("12일 발송 품목");
+
+  // 다시 누르거나 닫기를 누르면 접힌다.
+  await page.getByRole("button", { name: `${m}월 12일 발송 1개` }).click();
+  await expect(panel).toHaveCount(0);
+  await page.getByRole("button", { name: `${m}월 12일 발송 1개` }).click();
+  await panel.getByRole("button", { name: "닫기" }).click();
+  await expect(panel).toHaveCount(0);
+
+  // 예전 날짜 화면 주소도 그 날짜를 펼친 달력으로 열린다.
+  await page.goto(`/shipments?view=day&date=${month}-12`);
+  await expect(panel).toContainText("12일 발송 품목");
+});

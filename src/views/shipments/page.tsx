@@ -1,12 +1,11 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link, { replaceUrlQuietly } from "@/lib/local/navigation";
 import { getShipmentsInMonth, getUpcomingShipments, getShipmentsOnDate } from "@/lib/items";
 import { getMonthGrid, shiftMonth } from "@/lib/calendar";
 import { parseMonthParam, monthParamString } from "@/lib/month";
 import { useHorizontalSwipe } from "@/lib/use-horizontal-swipe";
-import { BackButton } from "@/components/back-button";
 import { ItemCardWithDelivery } from "@/components/item-card-with-delivery";
 import { itemHref } from "@/lib/nav";
 import { formatShipDateLabel, formatDate } from "@/lib/dday";
@@ -18,8 +17,8 @@ function monthHref(year: number, month: number) {
   return `/shipments?view=calendar&month=${monthParamString(year, month)}`;
 }
 
-function dayHref(dateStr: string, monthParam: string) {
-  return `/shipments?view=day&date=${dateStr}&month=${monthParam}`;
+function dayHref(dateStr: string) {
+  return `/shipments?view=calendar&month=${dateStr.slice(0, 7)}&date=${dateStr}`;
 }
 
 export default  function ShipmentsPage({
@@ -27,68 +26,69 @@ export default  function ShipmentsPage({
 }: {
   searchParams: { view?: string; month?: string; date?: string };
 }) {
-  const { date: dateParam } = searchParams;
+  // 예전 날짜 화면 주소(view=day)는 그 날짜를 펼친 달력으로 연다.
+  const initialDate = searchParams.date && /^\d{4}-\d{2}-\d{2}$/.test(searchParams.date) ? searchParams.date : undefined;
   const [viewParam, setViewParam] = useState(searchParams.view);
-  const [monthParam, setMonthParam] = useState(searchParams.month);
-  const view = viewParam === "list" ? "list" : viewParam === "day" ? "day" : "calendar";
+  const [monthParam, setMonthParam] = useState(searchParams.month ?? initialDate?.slice(0, 7));
+  const [selectedDate, setSelectedDate] = useState(viewParam === "list" ? undefined : initialDate);
+  const view = viewParam === "list" ? "list" : "calendar";
   // 달력·목록 전환과 달 이동은 화면을 다시 열지 않고 바꿔 스크롤이 튀지 않게 한다.
   function showView(next: "calendar" | "list") {
     setViewParam(next);
+    setSelectedDate(undefined);
     replaceUrlQuietly(next === "list" ? "/shipments?view=list" : monthParam ? `/shipments?view=calendar&month=${monthParam}` : "/shipments?view=calendar");
   }
   function showMonth(year: number, month: number) {
     setMonthParam(monthParamString(year, month));
+    setSelectedDate(undefined);
     replaceUrlQuietly(monthHref(year, month));
   }
-  const { year: backYear, month: backMonth } = parseMonthParam(monthParam);
+  function selectDate(date: string | undefined) {
+    setSelectedDate(date);
+    const { year, month } = parseMonthParam(monthParam);
+    replaceUrlQuietly(date ? dayHref(date) : monthHref(year, month));
+  }
 
   return (
     <div className="box-border mx-auto w-full max-w-3xl overflow-x-hidden p-6">
-      {view === "day" && <BackButton href={monthHref(backYear, backMonth)} />}
       <div className="mb-6 flex items-center justify-between">
         <h1 className="text-xl font-semibold">발송 예정</h1>
-        {view === "day" ? (
-          <Link href={monthHref(backYear, backMonth)} className={linkClass}>
-            ← 달력으로
-          </Link>
-        ) : (
-          <div className="flex gap-1 rounded-md border border-neutral-200 p-1 text-sm dark:border-neutral-800">
-            <button
-              type="button"
-              aria-pressed={view === "calendar"}
-              onClick={() => showView("calendar")}
-              className={`min-h-9 rounded px-3 py-1 ${view === "calendar" ? "bg-accent text-on-accent" : ""}`}
-            >
-              달력
-            </button>
-            <button
-              type="button"
-              aria-pressed={view === "list"}
-              onClick={() => showView("list")}
-              className={`min-h-9 rounded px-3 py-1 ${view === "list" ? "bg-accent text-on-accent" : ""}`}
-            >
-              목록
-            </button>
-          </div>
-        )}
+        <div className="flex gap-1 rounded-md border border-neutral-200 p-1 text-sm dark:border-neutral-800">
+          <button
+            type="button"
+            aria-pressed={view === "calendar"}
+            onClick={() => showView("calendar")}
+            className={`min-h-9 rounded px-3 py-1 ${view === "calendar" ? "bg-accent text-on-accent" : ""}`}
+          >
+            달력
+          </button>
+          <button
+            type="button"
+            aria-pressed={view === "list"}
+            onClick={() => showView("list")}
+            className={`min-h-9 rounded px-3 py-1 ${view === "list" ? "bg-accent text-on-accent" : ""}`}
+          >
+            목록
+          </button>
+        </div>
       </div>
 
-      {view !== "day" && (
-        <div className="mb-4 text-right text-sm">
-          <Link href="/shipping-groups" className={linkClass}>
-            발송 그룹 관리 →
-          </Link>
-        </div>
-      )}
+      <div className="mb-4 text-right text-sm">
+        <Link href="/shipping-groups" className={linkClass}>
+          발송 그룹 관리 →
+        </Link>
+      </div>
 
-      {view === "calendar" && <CalendarView monthParam={monthParam} onMonthChange={showMonth} />}
+      {view === "calendar" && <CalendarView monthParam={monthParam} onMonthChange={showMonth} selectedDate={selectedDate} onSelectDate={selectDate} />}
       {view === "list" && <ListView />}
-      {view === "day" && dateParam && <DayView dateStr={dateParam} />}
     </div>
   );
 }
 
- function CalendarView({ monthParam, onMonthChange }: { monthParam?: string; onMonthChange: (year: number, month: number) => void }) {
+ function CalendarView({ monthParam, onMonthChange, selectedDate, onSelectDate }: {
+  monthParam?: string; onMonthChange: (year: number, month: number) => void;
+  selectedDate?: string; onSelectDate: (date: string | undefined) => void;
+}) {
   const parsed = parseMonthParam(monthParam);
   const [slideFrom, setSlideFrom] = useState<"prev" | "next" | null>(null);
   const now = new Date();
@@ -125,6 +125,21 @@ export default  function ShipmentsPage({
     const target = direction === "prev" ? prev : next;
     setSlideFrom(direction);
     onMonthChange(target.year, target.month);
+  }
+  // 날짜를 누르면 다른 화면으로 넘어가지 않고 달력 아래에 그날 품목을 펼친다.
+  const selected = selectedDate?.startsWith(`${currentMonthParam}-`) ? selectedDate : undefined;
+  const selectedItems = selected ? getShipmentsOnDate(selected) : [];
+  const panelRef = useRef<HTMLElement>(null);
+  const pickedByTap = useRef(false);
+  useEffect(() => {
+    // 상세에서 돌아와 다시 열릴 때는 스크롤 복원에 맡기고, 직접 눌렀을 때만 펼친 목록이 보이게 내린다.
+    if (!selected || !pickedByTap.current) return;
+    pickedByTap.current = false;
+    panelRef.current?.scrollIntoView({ block: "nearest", behavior: "smooth" });
+  }, [selected]);
+  function toggleDate(date: string) {
+    pickedByTap.current = date !== selected;
+    onSelectDate(date === selected ? undefined : date);
   }
   const swipe = useHorizontalSwipe({ onPrev: () => go("prev"), onNext: () => go("next"), canPrev: canGoPrev });
 
@@ -163,17 +178,20 @@ export default  function ShipmentsPage({
                 ? `${year}-${String(month).padStart(2, "0")}-${String(day).padStart(2, "0")}`
                 : null;
 
+              const isSelected = !!dateStr && dateStr === selected;
+
               return (
                 <div
                   key={j}
-                  className={`min-h-16 min-w-0 rounded-md border p-1 text-xs ${
-                    day ? "border-neutral-200 dark:border-neutral-800" : "border-transparent"
-                  } ${isToday ? "ring-2 ring-accent" : ""}`}
+                  className={`min-h-16 min-w-0 rounded-md border text-xs ${
+                    isSelected ? "border-accent bg-accent-soft" : day ? "border-neutral-200 dark:border-neutral-800" : "border-transparent"
+                  } ${isToday ? "ring-2 ring-accent" : ""} ${dayItems.length > 0 ? "" : "p-1"}`}
                 >
                   {day && (
                     dayItems.length > 0 ? (
-                      <Link href={dayHref(dateStr!, currentMonthParam)} className="block h-full">
-                        <p className="mb-1 text-neutral-500 underline">{day}</p>
+                      <button type="button" aria-pressed={isSelected} aria-label={`${month}월 ${day}일 발송 ${dayItems.length}개`}
+                        onClick={() => toggleDate(dateStr!)} className="block h-full w-full p-1 text-left">
+                        <p className={`mb-1 underline ${isSelected ? "font-bold text-accent-ink" : "text-neutral-500"}`}>{day}</p>
                         <div className="flex flex-col gap-0.5">
                           {dayItems.slice(0, 3).map((item) => (
                             <span
@@ -187,7 +205,7 @@ export default  function ShipmentsPage({
                             <span className="text-neutral-500">+{dayItems.length - 3}개</span>
                           )}
                         </div>
-                      </Link>
+                      </button>
                     ) : (
                       <p className="mb-1 text-neutral-500">{day}</p>
                     )
@@ -200,6 +218,23 @@ export default  function ShipmentsPage({
       </div>
       </div>
       </div>
+
+      {selected && (
+        <section ref={panelRef} aria-label={`${month}월 ${Number(selected.slice(8))}일 발송 예정`} className="mt-4 scroll-mb-24 rounded-2xl bg-accent-soft p-3">
+          <div className="mb-2 flex items-center justify-between gap-3">
+            <h2 className="font-semibold text-accent-ink">{month}월 {Number(selected.slice(8))}일 발송 예정 · {selectedItems.length}개</h2>
+            <button type="button" onClick={() => onSelectDate(undefined)} className={linkClass}>닫기</button>
+          </div>
+          <ul className="flex flex-col gap-2">
+            {selectedItems.map((item) => (
+              <li key={item.id}>
+                <ItemCardWithDelivery {...item} href={itemHref(item.id, dayHref(selected))}
+                  className="block rounded-2xl border border-line bg-surface shadow-card p-3" />
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
 
       {approxItems.length > 0 && (
         <div className="mt-4">
@@ -258,28 +293,5 @@ export default  function ShipmentsPage({
         </div>
       ))}
     </div>
-  );
-}
-
- function DayView({ dateStr }: { dateStr: string }) {
-  const items = getShipmentsOnDate(dateStr);
-  const from = `/shipments?view=day&date=${dateStr}`;
-
-  return (
-    <>
-      <p className="mb-4 font-medium">{dateStr}</p>
-      {items.length === 0 ? (
-        <EmptyState>이 날짜에 발송 예정인 품목이 없습니다.</EmptyState>
-      ) : (
-        <ul className="flex flex-col gap-2">
-          {items.map((item) => (
-            <li key={item.id}>
-              <ItemCardWithDelivery {...item} href={itemHref(item.id, from)}
-                className="block rounded-2xl border border-line bg-surface shadow-card p-3" />
-            </li>
-          ))}
-        </ul>
-      )}
-    </>
   );
 }
