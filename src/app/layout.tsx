@@ -27,5 +27,5 @@ export const viewport: Viewport = {
   width: "device-width", initialScale: 1, viewportFit: "cover",
 };
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
-  return <html lang="ko" className={`h-full antialiased ${pretendard.variable}`}><body className="min-h-full w-full overflow-x-hidden">{children}</body></html>;
+  return <html lang="ko" className={`h-full antialiased ${pretendard.variable}`}><body className="min-h-full w-full overflow-x-clip">{children}</body></html>;
 }

@@ -66,7 +66,8 @@ export function ItemsSelectableList({
 
   return (
     <>
-      <div className="mb-4 flex flex-col gap-3">
+      {/* 긴 목록을 내려도 검색과 상태 칩은 화면 위에 남아 바로 바꿀 수 있게 한다. */}
+      <div className="sticky top-0 z-20 -mx-6 mb-3 flex flex-col gap-2 border-b border-line bg-background/95 px-6 pt-2 pb-2 backdrop-blur">
         <input
           type="search"
           aria-label="품목 검색"
@@ -94,10 +95,10 @@ export function ItemsSelectableList({
             </button>
           ))}
         </div>
-        <div className="flex items-center justify-between gap-3">
-          <p role="status" className="text-sm text-muted">{resultCount}개 품목</p>
-          <ItemViewToggle view={view} onChange={(option) => update(query, status, option)} />
-        </div>
+      </div>
+      <div className="mb-4 flex items-center justify-between gap-3">
+        <p role="status" className="text-sm text-muted">{resultCount}개 품목</p>
+        <ItemViewToggle view={view} onChange={(option) => update(query, status, option)} />
       </div>
 
       {resultCount === 0 ? (

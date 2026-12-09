@@ -126,8 +126,9 @@
 
 html,
 body {
-  /* 개별 요소가 넘치는 경우에도 페이지 전체가 옆으로 스크롤되지 않도록 방어. */
-  overflow-x: hidden;
+  /* 개별 요소가 넘치는 경우에도 페이지 전체가 옆으로 스크롤되지 않도록 방어. hidden은 body를
+     스크롤 영역으로 만들어 sticky 고정(목록 검색창 등)을 막으므로 clip을 쓴다. */
+  overflow-x: clip;
   max-width: 100vw;
 }
 

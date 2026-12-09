@@ -1037,3 +1037,21 @@ test("보고 있는 탭을 다시 누르면 필터는 그대로 두고 맨 위�
   await tab(page, "품목").click();
   await expect(page).toHaveURL(/\/items$/);
 });
+
+test("품목 목록을 내려도 검색창과 상태 칩은 화면 위에 남는다", async ({ page }) => {
+  await importFixture(page, (db) => {
+    for (let i = 0; i < 25; i++) db.item.create({ data: { genre: "장르", character: "캐릭터", itemType: "인형", detail: `긴 목록 품목 ${i}`, quantity: 1, price: 1000, purchasedAt: new Date(), isPhysical: true } });
+  });
+  await page.goto("/items");
+  await expect(page.getByText("긴 목록 품목 24")).toBeVisible();
+  await expect.poll(() => page.evaluate(() => { window.scrollTo(0, 1500); return window.scrollY; })).toBeGreaterThan(1000);
+  for (const target of [page.getByLabel("품목 검색"), page.getByRole("group", { name: "상태 필터" })]) {
+    const box = (await target.boundingBox())!;
+    expect(box.y).toBeGreaterThanOrEqual(0);
+    expect(box.y).toBeLessThan(120);
+  }
+  await page.getByRole("group", { name: "상태 필터" }).getByRole("button", { name: /^현물 \d/ }).click();
+  await expect(page.getByRole("status").filter({ hasText: "개 품목" })).toHaveText("25개 품목");
+  // 페이지가 옆으로 밀리지 않는다.
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+});

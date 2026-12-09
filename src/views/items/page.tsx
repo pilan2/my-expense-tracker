@@ -81,8 +81,9 @@ export default  function ItemsPage({
     }))
     .sort((a, b) => compareNameByCatalogOrder(orderMaps.genre, a.genre, b.genre));
 
+  // overflow-x-hidden은 검색 영역의 sticky 고정을 막으므로 clip으로 넘친 부분만 자른다.
   return (
-    <div className="box-border mx-auto w-full max-w-3xl overflow-x-hidden p-6">
+    <div className="box-border mx-auto w-full max-w-3xl overflow-x-clip p-6">
       <div className="mb-2 flex items-center justify-between">
         <h1 className="text-xl font-semibold">전체 품목</h1>
         <Link href="/items/new" className={buttonClass()}>
