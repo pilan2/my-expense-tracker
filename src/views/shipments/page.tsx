@@ -91,9 +91,10 @@ export default  function ShipmentsPage({
   const parsed = parseMonthParam(monthParam);
   const now = new Date();
   const nowKey = now.getFullYear() * 12 + (now.getMonth() + 1);
-  // 이미 발송된(과거) 달은 볼 필요가 없으니, URL을 직접 조작해 넘어와도 이번 달로 고정한다.
-  const isRequestedMonthInPast = parsed.year * 12 + parsed.month < nowKey;
-  const { year, month } = isRequestedMonthInPast
+  // 지난 달은 아직 수령하지 않은(배송이 오래 걸리는) 품목이 남아 있는 달까지만 볼 수 있게 한다.
+  const oldestPending = getUpcomingShipments()[0]?.expectedShipDate;
+  const oldestKey = oldestPending ? Math.min(nowKey, oldestPending.getFullYear() * 12 + oldestPending.getMonth() + 1) : nowKey;
+  const { year, month } = parsed.year * 12 + parsed.month < oldestKey
     ? { year: now.getFullYear(), month: now.getMonth() + 1 }
     : parsed;
 
@@ -114,20 +115,17 @@ export default  function ShipmentsPage({
   const weeks = getMonthGrid(year, month);
   const prev = shiftMonth(year, month, -1);
   const next = shiftMonth(year, month, 1);
-  const isPrevMonthInPast = prev.year * 12 + prev.month < nowKey;
+  const canGoPrev = prev.year * 12 + prev.month >= oldestKey;
 
   const isCurrentMonth = now.getFullYear() === year && now.getMonth() + 1 === month;
 
   return (
     <>
       <div className="mb-4 flex items-center justify-between">
-        {isPrevMonthInPast ? (
-          <span className="text-sm text-neutral-300 dark:text-neutral-700">← 이전달</span>
-        ) : (
-          <button type="button" onClick={() => onMonthChange(prev.year, prev.month)} className={linkClass}>
-            ← 이전달
-          </button>
-        )}
+        <button type="button" disabled={!canGoPrev} onClick={() => onMonthChange(prev.year, prev.month)}
+          className={canGoPrev ? linkClass : "inline-flex min-h-11 items-center text-sm text-neutral-300 dark:text-neutral-700"}>
+          ← 이전달
+        </button>
         <p className="font-medium">
           {year}년 {month}월
         </p>

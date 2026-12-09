@@ -3,7 +3,7 @@ import { emptyData } from "../../src/lib/local/models";
 import { createRepository } from "../../src/lib/local/repository";
 
 const photo = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+j2ioAAAAASUVORK5CYII=";
-function fixture() {
+function fixture(setup?: (db: ReturnType<typeof createRepository>) => void) {
   const data = emptyData(), db = createRepository(() => data, true);
   const genre = db.genre.create({ data: { name: "장르" } });
   db.character.create({ data: { name: "캐릭터", genreId: genre.id } });
@@ -12,13 +12,15 @@ function fixture() {
   db.item.create({ data: { id: "item-1", genre: "장르", character: "캐릭터", itemType: "인형", detail: "원래 품목", quantity: 3, price: 10000, hasOverseasShipping: true, purchasedAt: new Date(), expectedShipDate: new Date("2030-10-01"), shipDateApprox: true, shippingGroupId: group.id, imageUrl: "local-image:photo-1" } });
   const event = db.event.create({ data: { id: "event-1", name: "테스트 행사" } });
   db.eventChecklistItem.create({ data: { eventId: event.id, itemId: "item-1", booth: "A-01", label: "수령", type: "PICKUP" } });
+  setup?.(db);
   return { schemaVersion: 2, exportedAt: new Date().toISOString(), data, images: { "local-image:photo-1": photo } };
 }
 const tab = (page: Page, name: string) => page.getByRole("navigation", { name: "주 메뉴" }).getByRole("link", { name, exact: true });
-async function importFixture(page: Page) {
+async function importFixture(page: Page, setup?: Parameters<typeof fixture>[0]) {
+  const backup = fixture(setup);
   await page.goto("/backup");
-  await page.getByLabel("백업 파일").setInputFiles({ name: "backup.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(fixture())) });
-  await expect(page.getByText("품목 1개 · 판매 0개 · 행사 1개 · 체크리스트 1개 · 사진 1개")).toBeVisible();
+  await page.getByLabel("백업 파일").setInputFiles({ name: "backup.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(backup)) });
+  await expect(page.getByText(`품목 ${backup.data.item.length}개 · 판매 0개 · 행사 1개 · 체크리스트 1개 · 사진 1개`)).toBeVisible();
   page.once("dialog", dialog => dialog.accept());
   await page.getByRole("button", { name: "불러오기 (기존 데이터 교체)" }).click();
   await expect(page.getByText("백업을 이 기기에 저장했습니다.")).toBeVisible();
@@ -923,4 +925,29 @@ test("통계·발송 예정·예산의 달 이동은 화면을 다시 열지 않
   await page.getByLabel("확인할 월").fill("2026-01");
   await expect(page).toHaveURL(/month=2026-01/);
   await expect(page.getByLabel("월별 예산 현황")).toContainText("1월 예산");
+});
+
+test("발송 달력: 지난 달은 아직 수령하지 않은 품목이 남은 달까지만 이전달로 볼 수 있다", async ({ page }) => {
+  await importFixture(page);
+  await page.goto("/shipments");
+  await expect(page.getByRole("button", { name: "← 이전달" })).toBeDisabled();
+
+  const now = new Date();
+  const twoMonthsAgo = new Date(Date.UTC(now.getFullYear(), now.getMonth() - 2, 15));
+  const label = (offset: number) => { const d = new Date(now.getFullYear(), now.getMonth() + offset, 1); return `${d.getFullYear()}년 ${d.getMonth() + 1}월`; };
+  await importFixture(page, (db) => {
+    db.item.create({ data: { id: "late-item", genre: "장르", character: "늦은캐릭터", itemType: "인형", detail: "늦게 오는 품목", quantity: 1, price: 10000, purchasedAt: new Date(), expectedShipDate: twoMonthsAgo, shipDateApprox: false } });
+  });
+  await page.goto("/shipments");
+  const prev = page.getByRole("button", { name: "← 이전달" });
+  await prev.click();
+  await expect(page.getByText(label(-1), { exact: true })).toBeVisible();
+  await prev.click();
+  await expect(page.getByText(label(-2), { exact: true })).toBeVisible();
+  await expect(page.getByText("늦은캐릭터")).toBeVisible();
+  await expect(prev).toBeDisabled();
+  // 주소로 더 이전 달을 열어도 이번 달로 돌아온다.
+  const tooOld = new Date(now.getFullYear(), now.getMonth() - 3, 1);
+  await page.goto(`/shipments?view=calendar&month=${tooOld.getFullYear()}-${String(tooOld.getMonth() + 1).padStart(2, "0")}`);
+  await expect(page.getByText(label(0), { exact: true })).toBeVisible();
 });
