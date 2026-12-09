@@ -2,6 +2,7 @@
 import { useEffect, useRef, useState, type ComponentProps } from "react";
 import { ItemForm } from "./item-form";
 import { itemDraftKey, readItemDraft, writeItemDraft, queueItemDraftWrite, type ItemDraft, type ItemDraftValues } from "@/lib/local/item-draft";
+import { askConfirm } from "@/components/confirm-dialog";
 
 type Props = ComponentProps<typeof ItemForm>;
 
@@ -63,7 +64,7 @@ function DraftEditor({ draftKey, loaded, reset, ...props }: Props & { draftKey: 
     } finally { setBusy(false); }
   }
   async function discard() {
-    if (!window.confirm("작성 중인 내용과 적용한 사진을 지우고 새로 작성할까요?")) return;
+    if (!await askConfirm("작성 중인 내용과 적용한 사진을 지우고 새로 작성할까요?", { confirmLabel: "지우기", danger: true })) return;
     suspended.current = true; setBusy(true);
     try {
       await pending.current;

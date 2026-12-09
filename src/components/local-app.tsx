@@ -27,6 +27,7 @@ import Genres from "@/views/browse/[genre]/page";
 import Characters from "@/views/browse/[genre]/[character]/page";
 import Backup from "./local-backup";
 import More from "@/views/more/page";
+import { ConfirmDialogHost } from "./confirm-dialog";
 
 function Route({ url }: { url: string }) {
   const [pathname, search = ""] = url.split("?");
@@ -116,5 +117,6 @@ export default function LocalApp() {
     </main>
     <NavBar />
     <ScrollRestoration />
+    <ConfirmDialogHost />
   </LocationContext>;
 }

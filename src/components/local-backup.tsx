@@ -8,6 +8,7 @@ import { parseBackup, restoreParsedBackup, exportBackupWithRevision, downloadJso
 import { recordBackup } from "@/lib/local/backup-status";
 import { BackupStatusSummary } from "./backup-status";
 import { buttonClass, linkClass } from "@/components/ui";
+import { askConfirm } from "@/components/confirm-dialog";
 
 export default function LocalBackup() {
   const data = currentData();
@@ -68,7 +69,7 @@ export default function LocalBackup() {
     </LocalForm>
     <LocalForm action={async () => {
       if (!backup) throw new Error("백업 파일을 선택해주세요.");
-      if (!window.confirm("현재 기기의 모든 데이터를 선택한 백업으로 교체합니다. 먼저 현재 데이터를 백업했는지 확인해주세요. 계속할까요?")) return;
+      if (!await askConfirm("현재 기기의 모든 데이터를 선택한 백업으로 교체할까요? 먼저 현재 데이터를 백업했는지 확인해 주세요.", { confirmLabel: "교체하기", danger: true })) return;
       await restoreParsedBackup(backup);
       setMessage("백업을 이 기기에 저장했습니다."); setBackup(undefined);
     }} className="space-y-3 rounded-2xl border border-loss/40 bg-surface p-4">

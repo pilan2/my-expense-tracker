@@ -12,6 +12,7 @@ import { won } from "@/lib/money";
 import { EmptyState, buttonClass } from "@/components/ui";
 import { formatDate } from "@/lib/dday";
 import { KeepAwakeToggle } from "@/components/keep-awake-toggle";
+import { askConfirm } from "@/components/confirm-dialog";
 
 export default  function EventDetailPage({ params }: { params: { id: string } }) {
   const { id } = params;
@@ -86,7 +87,7 @@ export default  function EventDetailPage({ params }: { params: { id: string } })
                   >
                     <LocalForm action={async () => {
                       const askDelivery = !entry.checked && entry.type === "PICKUP" && entry.item && !entry.item.isPhysical;
-                      await toggleChecklistItem(entry.id, Boolean(askDelivery) && window.confirm("연결된 품목도 수령 확인할까요? 확인하면 품목이 현물 보유 상태로 바뀝니다."));
+                      await toggleChecklistItem(entry.id, Boolean(askDelivery) && await askConfirm("연결된 품목도 수령 확인할까요? 확인하면 품목이 현물 보유 상태로 바뀝니다.", { confirmLabel: "수령 확인", cancelLabel: "체크만 하기" }));
                     }}>
                       <button
                         type="submit"

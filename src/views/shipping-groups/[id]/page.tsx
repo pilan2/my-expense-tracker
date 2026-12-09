@@ -85,7 +85,7 @@ export default  function ShippingGroupDetailPage({
                   </div>
                   <LocalForm action={removeFromShippingGroup.bind(null, item.id)}>
                     <ConfirmSubmitButton
-                      confirmMessage="이 품목을 그룹에서 뺄까요?"
+                      confirmMessage="이 품목을 그룹에서 뺄까요?" confirmLabel="빼기"
                       className={`shrink-0 ${buttonClass("dangerGhost")}`}
                     >
                       그룹에서 빼기
@@ -111,7 +111,7 @@ export default  function ShippingGroupDetailPage({
                   </Link>
                   <LocalForm action={removeFromShippingGroup.bind(null, item.id)}>
                     <ConfirmSubmitButton
-                      confirmMessage="이 품목을 그룹에서 뺄까요?"
+                      confirmMessage="이 품목을 그룹에서 뺄까요?" confirmLabel="빼기"
                       className={`shrink-0 ${buttonClass("dangerGhost")}`}
                     >
                       그룹에서 빼기

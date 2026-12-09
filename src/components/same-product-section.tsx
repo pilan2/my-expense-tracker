@@ -77,7 +77,7 @@ export function SameProductSection({ item, purchases, candidates, from }: {
             })}
           </ul>
           <LocalForm action={unlinkSameProduct.bind(null, item.id)}>
-            <ConfirmSubmitButton confirmMessage="이 구매 건을 같은 물품 묶음에서 뺄까요? 품목과 판매 기록은 그대로 남습니다."
+            <ConfirmSubmitButton confirmMessage="이 구매 건을 같은 물품 묶음에서 뺄까요? 품목과 판매 기록은 그대로 남습니다." confirmLabel="빼기"
               className={buttonClass("ghost")}>
               이 구매 건을 묶음에서 빼기
             </ConfirmSubmitButton>

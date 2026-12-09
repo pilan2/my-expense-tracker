@@ -30,8 +30,8 @@ async function importFixture(page: Page, setup?: Parameters<typeof fixture>[0]) 
   await page.goto("/backup");
   await page.getByLabel("백업 파일").setInputFiles({ name: "backup.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(backup)) });
   await expect(page.getByText(`품목 ${backup.data.item.length}개 · 판매 0개 · 행사 1개 · 체크리스트 1개 · 사진 1개`)).toBeVisible();
-  page.once("dialog", dialog => dialog.accept());
   await page.getByRole("button", { name: "불러오기 (기존 데이터 교체)" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "교체하기", exact: true }).click();
   await expect(page.getByText("백업을 이 기기에 저장했습니다.")).toBeVisible();
   // 오프라인 준비 완료는 화면에 표시하지 않으므로 서비스 워커가 활성화될 때까지 직접 기다린다.
   await page.waitForFunction(async () => Boolean((await navigator.serviceWorker.ready).active), undefined, { timeout: 30000 });
@@ -64,6 +64,7 @@ test("모바일: 전체 백업 복원 후 오프라인 조회·등록·판매·�
   await tab(page, "행사").click();
   await page.getByRole("link").filter({ hasText: "테스트 행사" }).click();
   await page.getByRole("button", { name: "완료 체크" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "체크만 하기", exact: true }).click();
   await expect(page.getByRole("button", { name: "완료 체크" })).toHaveText("☑");
   await page.getByRole("link", { name: "상세보기 →" }).click();
   await expect(page.locator('img').first()).toBeVisible();
@@ -149,7 +150,7 @@ test("카탈로그 이름 변경, 배송비 배분, 묶음 판매와 삭제 확�
   await expect(page.locator("li").getByText("판매 완료", { exact: true })).toHaveCount(2);
   await page.getByRole("link").filter({ hasText: "원래 품목" }).click();
   await page.getByRole("button", { name: "이 품목 삭제", exact: true }).click();
-  await page.getByRole("dialog").getByRole("button", { name: "확인", exact: true }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "삭제", exact: true }).click();
   await expect(page.getByText("원래 품목", { exact: true })).toHaveCount(0);
   await page.goto("/events/event-1");
   await expect(page.getByText("아직 등록한 항목이 없습니다.")).toBeVisible();
@@ -166,8 +167,8 @@ test("행사만 복구: 모바일 기존 품목·사진 유지, 재선택 시 �
   const input = { name: "events.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(file)) };
   await page.getByLabel("행사 복구 파일").setInputFiles(input);
   await expect(page.getByText("추가할 행사 1개 · 체크리스트 1개 · 이미 있는 행사 0개")).toBeVisible();
-  page.once("dialog", dialog => dialog.accept());
   await page.getByRole("button", { name: "행사만 추가", exact: true }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "추가하기", exact: true }).click();
   await expect(page.getByText("행사 1개 · 체크리스트 1개를 추가했습니다. 기존 행사 0개는 유지했습니다.")).toBeVisible();
   await page.getByLabel("행사 복구 파일").setInputFiles(input);
   await expect(page.getByText("추가할 행사 0개 · 체크리스트 0개 · 이미 있는 행사 1개")).toBeVisible();
@@ -197,8 +198,8 @@ test("전체 백업 왕복: 행사 2개·체크리스트 35개와 모든 데이�
     await target.goto("/backup");
     await target.getByLabel("백업 파일").setInputFiles({ name: "full.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(value)) });
     await expect(target.getByText("품목 1개 · 판매 0개 · 행사 2개 · 체크리스트 35개 · 사진 1개", { exact: true })).toBeVisible();
-    target.once("dialog", dialog => dialog.accept());
     await target.getByRole("button", { name: "불러오기 (기존 데이터 교체)" }).click();
+    await target.getByRole("dialog").getByRole("button", { name: "교체하기", exact: true }).click();
     await expect(target.getByText("백업을 이 기기에 저장했습니다.")).toBeVisible();
   }
   async function download(target: Page) {
@@ -282,8 +283,8 @@ test("모바일 예산: 기본·이 달 예산 설정, 구매 전 예산 비교,
     const target = await isolated.newPage();
     await target.goto("/backup");
     await target.getByLabel("백업 파일").setInputFiles({ name: "budget-backup.json", mimeType: "application/json", buffer: Buffer.concat(chunks) });
-    target.once("dialog", dialog => dialog.accept());
     await target.getByRole("button", { name: "불러오기 (기존 데이터 교체)" }).click();
+    await target.getByRole("dialog").getByRole("button", { name: "교체하기", exact: true }).click();
     await expect(target.getByText("백업을 이 기기에 저장했습니다.")).toBeVisible();
     await target.goto(`/budget?month=${month}`);
     await expect(target.getByLabel("월별 예산 현황")).toContainText("10,000원 남음");
@@ -340,8 +341,8 @@ test("새 품목 임시저장: 입력·사진 복원, 실패 시 보존, 성공�
   await expect(page.getByAltText("선택한 사진")).toHaveCount(0);
   await page.getByLabel("물품 세부사항").fill("지울 임시 내용");
   await expect(page.getByText("임시저장 완료", { exact: true })).toBeVisible();
-  page.once("dialog", dialog => dialog.accept());
   await page.getByRole("button", { name: "임시저장 지우고 새로 작성" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "지우기", exact: true }).click();
   await expect(page.getByLabel("물품 세부사항")).toHaveValue("");
   await page.reload();
   await expect(page.getByLabel("물품 세부사항")).toHaveValue("");
@@ -596,8 +597,9 @@ test("백업 알림: 백업 전에는 홈에 표시, 다운로드하면 사라�
 test("행사 체크리스트: 수령 체크 시 품목 수령 확인, 현장 구매 항목을 품목으로 등록·연결", async ({ page }) => {
   await importFixture(page);
   await page.goto("/events/event-1");
-  page.once("dialog", (dialog) => { expect(dialog.message()).toContain("수령 확인할까요?"); void dialog.accept(); });
   await page.getByRole("button", { name: "완료 체크" }).click();
+  await expect(page.getByRole("dialog")).toContainText("수령 확인할까요?");
+  await page.getByRole("dialog").getByRole("button", { name: "수령 확인", exact: true }).click();
   await expect(page.getByRole("button", { name: "완료 체크" })).toHaveText("☑");
   await page.goto("/items/item-1");
   await expect(page.getByText("배송 완료 (발송일 2030년 10월)")).toBeVisible();
@@ -793,8 +795,8 @@ test("사진 그리드에서 품목을 보고 뒤로 오면 누르기 전 위치
   }
   await page.goto("/backup");
   await page.getByLabel("백업 파일").setInputFiles({ name: "grid.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(backup)) });
-  page.once("dialog", dialog => dialog.accept());
   await page.getByRole("button", { name: "불러오기 (기존 데이터 교체)" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "교체하기", exact: true }).click();
   await expect(page.getByText("백업을 이 기기에 저장했습니다.")).toBeVisible();
   // 휴대폰처럼 사진을 늦게 읽는 상황을 재현한다: 사진 저장소 읽기 완료를 잠시 늦춘다.
   await page.addInitScript(() => {
@@ -876,8 +878,8 @@ test("장르 화면 캐릭터 필터: 칩을 골라도 좌우 스크롤 위치 �
   }
   await page.goto("/backup");
   await page.getByLabel("백업 파일").setInputFiles({ name: "chars.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(backup)) });
-  page.once("dialog", dialog => dialog.accept());
   await page.getByRole("button", { name: "불러오기 (기존 데이터 교체)" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "교체하기", exact: true }).click();
   await expect(page.getByText("백업을 이 기기에 저장했습니다.")).toBeVisible();
 
   await page.goto(`/browse/${encodeURIComponent("장르")}`);
@@ -1151,4 +1153,29 @@ test("행사 화면 켜두기: 켜면 화면 잠금을 요청하고, 기억했�
   await expect.poll(async () => (await wake()).requested).toBe(1);
   await page.getByRole("button", { name: "화면 켜두기" }).click();
   await expect.poll(async () => (await wake()).released).toBe(1);
+});
+
+test("앱 확인창: 휴대폰에서는 화면 아래에서 올라오고, 취소·뒤로(Esc)하면 아무것도 바뀌지 않는다", async ({ page }) => {
+  await importFixture(page);
+  await page.goto("/backup");
+  const backup = fixture((db) => { db.item.create({ data: { genre: "장르", character: "캐릭터", itemType: "인형", detail: "교체될 품목", quantity: 1, price: 1000, purchasedAt: new Date() } }); });
+  await page.getByLabel("백업 파일").setInputFiles({ name: "next.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(backup)) });
+  const restore = page.getByRole("button", { name: "불러오기 (기존 데이터 교체)" });
+  await restore.click();
+  const sheet = page.getByRole("dialog");
+  await expect(sheet).toContainText("모든 데이터를 선택한 백업으로 교체할까요?");
+  const box = (await sheet.boundingBox())!;
+  const viewport = page.viewportSize()!;
+  expect(Math.abs(box.y + box.height - viewport.height)).toBeLessThan(2);
+  expect(box.width).toBeGreaterThan(viewport.width - 2);
+  await sheet.getByRole("button", { name: "취소", exact: true }).click();
+  await expect(sheet).toHaveCount(0);
+  await restore.click();
+  await expect(sheet).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(sheet).toHaveCount(0);
+  await expect(page.getByText("백업을 이 기기에 저장했습니다.")).toHaveCount(0);
+  await page.goto("/items");
+  await expect(page.getByText("교체될 품목")).toHaveCount(0);
+  await expect(page.getByText("원래 품목").first()).toBeVisible();
 });

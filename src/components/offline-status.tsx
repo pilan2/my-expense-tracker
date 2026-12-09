@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useState } from "react";
+import { askConfirm } from "@/components/confirm-dialog";
 
 export function OfflineStatus() {
   // 정상일 때는 아무것도 보이지 않고, 오프라인 준비 실패나 새 버전이 있을 때만 알린다.
@@ -28,8 +29,8 @@ export function OfflineStatus() {
     return () => { cancelled = true; };
   }, []);
   if (!status && !waiting) return null;
-  return <div role="status" className="flex flex-wrap items-center justify-between gap-2 bg-accent-soft px-4 py-1 text-sm text-accent-ink"><span>{status || "새 버전이 준비됐어요."}</span>{waiting && <button className="min-h-11 font-semibold underline" onClick={() => {
-    if (!window.confirm("앱을 업데이트하고 다시 엽니다. 작성 중인 내용은 먼저 저장해주세요.")) return;
+  return <div role="status" className="flex flex-wrap items-center justify-between gap-2 bg-accent-soft px-4 py-1 text-sm text-accent-ink"><span>{status || "새 버전이 준비됐어요."}</span>{waiting && <button className="min-h-11 font-semibold underline" onClick={async () => {
+    if (!await askConfirm("앱을 업데이트하고 다시 엽니다. 작성 중인 내용은 먼저 저장해주세요.", { confirmLabel: "업데이트" })) return;
     navigator.serviceWorker.addEventListener("controllerchange", () => location.reload(), { once: true });
     waiting.postMessage("activate");
   }}>새 버전으로 다시 열기</button>}</div>;

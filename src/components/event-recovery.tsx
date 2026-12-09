@@ -4,6 +4,7 @@ import { currentData } from "@/lib/local/database";
 import { parseEventBackup, planEventRecovery, recoverEvents } from "@/lib/local/event-backup";
 import { LocalForm } from "./local-form";
 import { buttonClass } from "@/components/ui";
+import { askConfirm } from "@/components/confirm-dialog";
 
 export function EventRecovery() {
   const selection = useRef(0);
@@ -19,7 +20,7 @@ export function EventRecovery() {
   }
   return <LocalForm action={async () => {
     if (!backup) throw new Error("행사 복구 파일을 선택해주세요.");
-    if (!window.confirm("기존 기록을 유지하면서 이 기기에 없는 행사와 체크리스트를 추가합니다. 계속할까요?")) return;
+    if (!await askConfirm("기존 기록을 유지하면서 이 기기에 없는 행사와 체크리스트를 추가할까요?", { confirmLabel: "추가하기" })) return;
     const result = await recoverEvents(backup);
     setMessage(`행사 ${result.events}개 · 체크리스트 ${result.entries}개를 추가했습니다. 기존 행사 ${result.skipped}개는 유지했습니다.`);
     setBackup(undefined);
