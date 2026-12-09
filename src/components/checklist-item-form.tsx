@@ -5,6 +5,7 @@ import { LocalForm } from "@/components/local-form";
 import { useMemo, useState } from "react";
 import { buttonClass, inputClass } from "@/components/ui";
 import { ManwonInput } from "@/components/manwon-input";
+import { NumberInput } from "@/components/number-input";
 
 type ItemOption = {
   id: string;
@@ -129,9 +130,8 @@ export function ChecklistItemForm({
                 className={inputClass}
               />
             </div>
-            <input
+            <NumberInput
               name="quantity"
-              type="number"
               min="1"
               value={quantity}
               onChange={(e) => setQuantity(e.target.value)}

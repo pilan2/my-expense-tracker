@@ -984,3 +984,10 @@ test("발송 달력: 좌우로 밀어 달을 넘기고, 세로로 움직이거�
   await swipe(150);
   await expect(page.getByText(label(0), { exact: true })).toBeVisible();
 });
+
+test("숫자 입력칸은 아이폰에서도 숫자 키패드가 뜨도록 금액은 소수점, 수량은 정수 키패드", async ({ page }) => {
+  await importFixture(page);
+  await page.goto("/items/new");
+  await expect(page.locator('input[name="price"]')).toHaveAttribute("inputmode", "decimal");
+  await expect(page.locator('input[name="quantity"]')).toHaveAttribute("inputmode", "numeric");
+});
