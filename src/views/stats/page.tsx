@@ -8,6 +8,7 @@ import { getSalesInMonth, calcSaleProfit } from "@/lib/sales";
 import { getCatalogOrderMaps, compareNameByCatalogOrder, compareCharacterByCatalogOrder } from "@/lib/catalog";
 import { parseMonthParam, monthParamString } from "@/lib/month";
 import { shiftMonth } from "@/lib/calendar";
+import { useHorizontalSwipe } from "@/lib/use-horizontal-swipe";
 import { BackButton } from "@/components/back-button";
 import { HoldingsSummary } from "@/components/holdings-summary";
 import { TrendLineChart } from "@/components/trend-chart";
@@ -122,10 +123,13 @@ export default  function StatsPage({
   const next = shiftMonth(year, month, 1);
   const isNextMonthInFuture = next.year * 12 + next.month > nowKey;
   // 달을 바꿀 때 화면을 다시 열지 않아야 보던 위치(월별 내역)에서 스크롤이 튀지 않는다.
+  const [slideFrom, setSlideFrom] = useState<"prev" | "next" | null>(null);
   function moveMonth(target: { year: number; month: number }) {
+    setSlideFrom(target === prev ? "prev" : "next");
     setMonthParam(monthParamString(target.year, target.month));
     replaceUrlQuietly(monthHref(target.year, target.month));
   }
+  const swipe = useHorizontalSwipe({ onPrev: () => moveMonth(prev), onNext: () => moveMonth(next), canNext: !isNextMonthInFuture });
   const monthGroups = groupByGenreCharacterSeries(monthPurchases, monthSales, orderMaps);
   const monthTotals = monthGroups.reduce(
     (acc, g) => ({ purchaseTotal: acc.purchaseTotal + g.purchaseTotal, saleTotal: acc.saleTotal + g.saleTotal }),
@@ -151,6 +155,10 @@ export default  function StatsPage({
 
           <div>
             <h2 className="mb-4 text-lg font-semibold">월별 구매/판매 내역</h2>
+            {/* 이 영역을 좌우로 밀어도 달을 넘길 수 있다. */}
+            <div role="group" aria-label={`${year}년 ${month}월 내역`} {...swipe.handlers}
+              className={`touch-pan-y ${swipe.offset ? "" : "transition-transform duration-150"}`}
+              style={{ transform: swipe.offset ? `translateX(${swipe.offset}px)` : undefined }}>
             <div className="mb-4 flex items-center justify-between text-sm">
               <button type="button" onClick={() => moveMonth(prev)} className={linkClass}>
                 ← 이전달
@@ -158,14 +166,13 @@ export default  function StatsPage({
               <p className="font-medium">
                 {year}년 {month}월
               </p>
-              {isNextMonthInFuture ? (
-                <span className="text-neutral-300 dark:text-neutral-700">다음달 →</span>
-              ) : (
-                <button type="button" onClick={() => moveMonth(next)} className={linkClass}>
-                  다음달 →
-                </button>
-              )}
+              <button type="button" disabled={isNextMonthInFuture} onClick={() => moveMonth(next)}
+                className={isNextMonthInFuture ? "inline-flex min-h-11 items-center text-neutral-300 dark:text-neutral-700" : linkClass}>
+                다음달 →
+              </button>
             </div>
+
+            <div key={`${year}-${month}`} className={slideFrom ? `slide-in-${slideFrom}` : undefined}>
 
             {monthGroups.length === 0 ? (
               <p className="py-6 text-center text-sm text-neutral-500">이 달에는 구매/판매 기록이 없습니다.</p>
@@ -264,6 +271,8 @@ export default  function StatsPage({
                 </details>
               </>
             )}
+            </div>
+            </div>
           </div>
 
           <div>

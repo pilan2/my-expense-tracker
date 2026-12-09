@@ -1,4 +1,4 @@
-import { test, expect, type Page } from "@playwright/test";
+import { test, expect, type Page, type Locator } from "@playwright/test";
 import { emptyData } from "../../src/lib/local/models";
 import { createRepository } from "../../src/lib/local/repository";
 
@@ -14,6 +14,15 @@ function fixture(setup?: (db: ReturnType<typeof createRepository>) => void) {
   db.eventChecklistItem.create({ data: { eventId: event.id, itemId: "item-1", booth: "A-01", label: "수령", type: "PICKUP" } });
   setup?.(db);
   return { schemaVersion: 2, exportedAt: new Date().toISOString(), data, images: { "local-image:photo-1": photo } };
+}
+// 실제 손가락처럼 touch 포인터 이벤트로 좌우(dx)·세로(dy)로 민다.
+async function swipeOn(target: Locator, dx: number, dy = 0) {
+  const box = (await target.boundingBox())!;
+  const x = box.x + box.width / 2, y = box.y + Math.min(box.height / 2, 100);
+  const init = { pointerType: "touch", pointerId: 7, isPrimary: true };
+  await target.dispatchEvent("pointerdown", { ...init, clientX: x, clientY: y });
+  await target.dispatchEvent("pointermove", { ...init, clientX: x + dx / 2, clientY: y + dy / 2 });
+  await target.dispatchEvent("pointerup", { ...init, clientX: x + dx, clientY: y + dy });
 }
 const tab = (page: Page, name: string) => page.getByRole("navigation", { name: "주 메뉴" }).getByRole("link", { name, exact: true });
 async function importFixture(page: Page, setup?: Parameters<typeof fixture>[0]) {
@@ -958,14 +967,7 @@ test("발송 달력: 좌우로 밀어 달을 넘기고, 세로로 움직이거�
   const now = new Date();
   const label = (offset: number) => { const d = new Date(now.getFullYear(), now.getMonth() + offset, 1); return `${d.getFullYear()}년 ${d.getMonth() + 1}월`; };
   const calendar = page.getByRole("group", { name: /달력$/ });
-  async function swipe(dx: number, dy = 0) {
-    const box = (await calendar.boundingBox())!;
-    const x = box.x + box.width / 2, y = box.y + box.height / 2;
-    const init = { pointerType: "touch", pointerId: 7, isPrimary: true };
-    await calendar.dispatchEvent("pointerdown", { ...init, clientX: x, clientY: y });
-    await calendar.dispatchEvent("pointermove", { ...init, clientX: x + dx / 2, clientY: y + dy / 2 });
-    await calendar.dispatchEvent("pointerup", { ...init, clientX: x + dx, clientY: y + dy });
-  }
+  const swipe = (dx: number, dy = 0) => swipeOn(calendar, dx, dy);
   await expect(page.getByText(label(0), { exact: true })).toBeVisible();
   await swipe(-150);
   await expect(page.getByText(label(1), { exact: true })).toBeVisible();
@@ -990,4 +992,33 @@ test("숫자 입력칸은 아이폰에서도 숫자 키패드가 뜨도록 금�
   await page.goto("/items/new");
   await expect(page.locator('input[name="price"]')).toHaveAttribute("inputmode", "decimal");
   await expect(page.locator('input[name="quantity"]')).toHaveAttribute("inputmode", "numeric");
+});
+
+test("통계 월별 내역과 예산 카드도 좌우로 밀어 달을 넘긴다", async ({ page }) => {
+  await importFixture(page);
+  const now = new Date();
+  const at = (offset: number) => new Date(now.getFullYear(), now.getMonth() + offset, 1);
+  const label = (offset: number) => `${at(offset).getFullYear()}년 ${at(offset).getMonth() + 1}월`;
+  const param = (offset: number) => `${at(offset).getFullYear()}-${String(at(offset).getMonth() + 1).padStart(2, "0")}`;
+
+  await page.goto("/stats");
+  const monthly = page.getByRole("group", { name: /내역$/ });
+  await expect(monthly).toHaveAccessibleName(`${label(0)} 내역`);
+  // 이번 달보다 뒤는 볼 수 없으니 다음달 쪽으로 밀어도 그대로다.
+  await swipeOn(monthly, -150);
+  await expect(monthly).toHaveAccessibleName(`${label(0)} 내역`);
+  await swipeOn(monthly, 150);
+  await expect(monthly).toHaveAccessibleName(`${label(-1)} 내역`);
+  await expect(page).toHaveURL(new RegExp(`month=${param(-1)}`));
+  await swipeOn(monthly, -150);
+  await expect(monthly).toHaveAccessibleName(`${label(0)} 내역`);
+
+  await page.goto("/budget");
+  const card = page.getByLabel("월별 예산 현황");
+  await swipeOn(card, -150);
+  await expect(page.getByLabel("확인할 월")).toHaveValue(param(1));
+  await expect(card).toContainText(`${at(1).getMonth() + 1}월 예산`);
+  await swipeOn(card, 150);
+  await swipeOn(card, 150);
+  await expect(page.getByLabel("확인할 월")).toHaveValue(param(-1));
 });
