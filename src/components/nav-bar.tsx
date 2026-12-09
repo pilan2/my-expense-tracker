@@ -25,13 +25,21 @@ const tabs: { id: Tab; href: string; label: string; icon: ReactNode }[] = [
 ];
 
 export function NavBar() {
-  const active = tabForPath(useContext(LocationContext).split("?")[0]);
+  const pathname = useContext(LocationContext).split("?")[0];
+  const active = tabForPath(pathname);
   return (
     <nav aria-label="주 메뉴" className="fixed inset-x-0 bottom-0 z-40 border-t border-line bg-surface/95 pb-[env(safe-area-inset-bottom)] backdrop-blur">
       <ul className="mx-auto grid max-w-3xl grid-cols-5 px-2 pt-1.5 pb-1">
         {tabs.map((tab) => (
           <li key={tab.id}>
+            {/* 이미 보고 있는 탭 첫 화면에서 다시 누르면 검색·필터는 그대로 두고 맨 위로만 올린다. */}
             <Link href={tab.href} aria-current={active === tab.id ? "page" : undefined}
+              data-scroll-top={pathname === tab.href ? "" : undefined}
+              onClick={(event) => {
+                if (pathname !== tab.href) return;
+                event.preventDefault();
+                window.scrollTo({ top: 0, behavior: "smooth" });
+              }}
               className={`flex min-h-14 flex-col items-center justify-center gap-0.5 text-[11px] ${active === tab.id ? "font-bold text-accent" : "font-medium text-muted"}`}>
               <span className={`flex h-7 w-11 items-center justify-center rounded-full ${active === tab.id ? "bg-accent-soft" : ""}`}>{tab.icon}</span>
               {tab.label}

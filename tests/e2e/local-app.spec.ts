@@ -1022,3 +1022,18 @@ test("통계 월별 내역과 예산 카드도 좌우로 밀어 달을 넘긴다
   await swipeOn(card, 150);
   await expect(page.getByLabel("확인할 월")).toHaveValue(param(-1));
 });
+
+test("보고 있는 탭을 다시 누르면 필터는 그대로 두고 맨 위로, 하위 화면에서는 탭 첫 화면으로", async ({ page }) => {
+  await importFixture(page);
+  await page.goto("/items?status=waiting");
+  await page.evaluate(() => { document.body.style.minHeight = "3000px"; window.scrollTo(0, 800); });
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(500);
+  await tab(page, "품목").click();
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0);
+  await expect(page).toHaveURL(/\/items\?status=waiting$/);
+
+  await page.getByRole("link").filter({ hasText: "원래 품목" }).first().click();
+  await expect(page).toHaveURL(/\/items\/item-1/);
+  await tab(page, "품목").click();
+  await expect(page).toHaveURL(/\/items$/);
+});

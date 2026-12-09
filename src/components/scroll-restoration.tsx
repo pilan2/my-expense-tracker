@@ -64,7 +64,8 @@ export function ScrollRestoration() {
     function onClickCapture(e: MouseEvent) {
       const clickTarget = e.target;
       const anchor = clickTarget instanceof Element ? clickTarget.closest("a[href]") : null;
-      if (!anchor) return;
+      // 지금 탭을 다시 눌러 맨 위로 올리는 링크는 화면을 떠나지 않으므로 계속 위치를 저장한다.
+      if (!anchor || anchor.hasAttribute("data-scroll-top")) return;
       leaving = true;
       save("click-anchor");
     }
