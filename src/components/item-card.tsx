@@ -37,6 +37,8 @@ type ItemCardProps = {
   sameProductCount?: number;
   /** 물품 종류(대분류)별로 묶어서 섹션 제목으로 이미 보여주는 화면에서는 중복 표시를 줄이기 위해 숨긴다 */
   showItemType?: boolean;
+  /** 시리즈 제목 아래에 놓이는 화면에서는 같은 이유로 숨긴다 */
+  showSeries?: boolean;
 };
 
 // 사진이 없는 품목도 목록이 휑하지 않도록, 장르·캐릭터마다 정해진 파스텔 색에 첫 글자를 넣는다.
@@ -89,6 +91,7 @@ export function ItemCardContent({
   holdPlan,
   showGenreCharacter = true,
   showItemType = true,
+  showSeries = true,
 }: ItemCardProps) {
   const soldQuantity = sales.reduce((sum, s) => sum + s.quantitySold, 0);
   const profit =
@@ -104,7 +107,7 @@ export function ItemCardContent({
   // 제목은 세부사항 하나만 굵게, 분류·수량 같은 보조 정보는 작은 한 줄로 모은다.
   const meta = [
     showGenreCharacter ? (genre === character ? genre : `${genre} · ${character}`) : null,
-    series,
+    showSeries ? series : null,
     showItemType ? itemType : null,
     remainingQuantity !== quantity && remainingQuantity > 0 ? `잔여 ${remainingQuantity}/${quantity}` : null,
     sameProductCount && sameProductCount > 1 ? `같은 물품 ${sameProductCount}건` : null,

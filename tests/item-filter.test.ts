@@ -31,8 +31,8 @@ test("보유 계획 필터: 남아 있는 품목만 판매 예정·소장·미�
 });
 
 test("주소 변환과 이전 배송비 미정 링크 호환", () => {
-  assert.deepEqual(parseItemFilter({ pending: "1" }), { q: "", status: "shipping-fee", view: null, genre: null, character: null, hideSell: false });
-  assert.deepEqual(parseItemFilter({ status: "모름", q: "키링", view: "grid" }), { q: "키링", status: "all", view: "grid", genre: null, character: null, hideSell: false });
+  assert.deepEqual(parseItemFilter({ pending: "1" }), { q: "", status: "shipping-fee", view: null, genre: null, character: null, hideSell: null });
+  assert.deepEqual(parseItemFilter({ status: "모름", q: "키링", view: "grid" }), { q: "키링", status: "all", view: "grid", genre: null, character: null, hideSell: null });
   assert.equal(itemFilterHref({ q: "", status: "all", view: "grid" }), "/items?view=grid");
   assert.equal(itemFilterHref({ q: "", status: "all" }), "/items");
   assert.equal(itemFilterHref({ q: " 키링 ", status: "sold" }), "/items?q=%ED%82%A4%EB%A7%81&status=sold");

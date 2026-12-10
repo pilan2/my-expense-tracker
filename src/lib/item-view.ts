@@ -16,3 +16,14 @@ export function readItemView(): ItemView | null {
 export function saveItemView(view: ItemView) {
   try { localStorage.setItem(KEY, view); } catch { /* 기억하지 못해도 이번 화면에는 적용된다. */ }
 }
+
+const HIDE_SELL_KEY = "item-hide-sell";
+
+// "판매 예정 빼기"도 보기 설정처럼 기억해, 품목 탭을 다시 열거나 다른 화면에서 들어와도 유지한다.
+export function readHideSell(): boolean {
+  try { return localStorage.getItem(HIDE_SELL_KEY) === "1"; } catch { return false; }
+}
+
+export function saveHideSell(hide: boolean) {
+  try { localStorage.setItem(HIDE_SELL_KEY, hide ? "1" : "0"); } catch { /* 기억하지 못해도 이번 화면에는 적용된다. */ }
+}

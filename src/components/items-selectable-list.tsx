@@ -8,11 +8,13 @@ import { bulkSetHoldPlan } from "@/lib/actions/items";
 import { canHideSell, itemFilterHref, itemStatusFilters, matchesItemFilter, type ItemFilter, type ItemStatusFilter } from "@/lib/item-filter";
 import { ItemGridCard } from "@/components/item-grid-card";
 import { ItemViewToggle } from "@/components/item-view-toggle";
-import { saveItemView } from "@/lib/item-view";
+import { saveHideSell, saveItemView } from "@/lib/item-view";
 import { ItemCardWithDelivery } from "@/components/item-card-with-delivery";
 import { itemHref } from "@/lib/nav";
 import { buttonClass, inputClass, EmptyState } from "@/components/ui";
 import { ManwonInput } from "@/components/manwon-input";
+import { compareNameByCatalogOrder } from "@/lib/catalog";
+import Link from "@/lib/local/navigation";
 
 type Item = Omit<Parameters<typeof ItemCardWithDelivery>[0], "href"> & {
   maker: string | null; organizer: string | null; memo: string | null; holdPlan: HoldPlan | null;
@@ -22,9 +24,11 @@ type GenreGroup = { genre: string; subgroups: Subgroup[] };
 
 export function ItemsSelectableList({
   groups,
+  itemTypeOrder,
   initial,
 }: {
   groups: GenreGroup[];
+  itemTypeOrder: Map<string, number>;
   initial: Required<ItemFilter>;
 }) {
   // 선택 모드: 묶음 판매·배송비 나누기("sale") 또는 보유 계획 한꺼번에 지정("plan").
@@ -46,10 +50,16 @@ export function ItemsSelectableList({
     if (changes.genre !== undefined && changes.genre !== genre) next.character = null;
     setFilter(next);
     if (next.view !== view) saveItemView(next.view);
+    if (next.hideSell !== hideSell) saveHideSell(next.hideSell);
     if (next.status !== status) setSelectMode(false);
     try { history.replaceState(history.state, "", itemFilterHref(next)); } catch {}
   }
   const narrowing = { genre, character, hideSell };
+  function byItemType(items: Item[]) {
+    const map = new Map<string, Item[]>();
+    for (const item of items) map.set(item.itemType, [...(map.get(item.itemType) ?? []), item]);
+    return [...map.entries()].sort((a, b) => compareNameByCatalogOrder(itemTypeOrder, a[0], b[0]));
+  }
 
   const filteredGroups = groups
     .map((genreGroup) => ({
@@ -76,16 +86,19 @@ export function ItemsSelectableList({
     <>
       {/* 긴 목록을 내려도 검색과 상태 칩은 화면 위에 남아 바로 바꿀 수 있게 한다. */}
       <div className="sticky top-0 z-20 -mx-6 mb-3 flex flex-col gap-2 border-b border-line bg-background/95 px-6 pt-2 pb-2 backdrop-blur">
+        <div className="flex gap-2">
         <input
           type="search"
           aria-label="품목 검색"
-          placeholder="세부사항·캐릭터·제작자·메모 검색"
+          placeholder="이름·캐릭터·메모 검색"
           value={query}
           onChange={(event) => update({ q: event.target.value })}
           // 모바일 키보드의 검색 버튼은 키보드만 닫는다.
           onKeyDown={(event) => { if (event.key === "Enter") { event.preventDefault(); event.currentTarget.blur(); } }}
-          className={`${inputClass} w-full`}
+          className={`${inputClass} min-w-0 flex-1`}
         />
+        <Link href="/items/new" className={`${buttonClass()} shrink-0 whitespace-nowrap px-3`}>+ 품목 등록</Link>
+        </div>
         <div role="group" aria-label="상태 필터" className="-mx-6 flex gap-2 overflow-x-auto px-6 pb-1">
           {itemStatusFilters.map((filter) => (
             <button
@@ -227,44 +240,64 @@ export function ItemsSelectableList({
 
           if (visibleSubgroups.length === 0) return null;
 
+          // 같은 캐릭터의 "시리즈 없음"·시리즈별 묶음을 캐릭터 제목 하나 아래로 모은다(이미 캐릭터 순으로 이어져 있다).
+          const characters: { character: string; subgroups: typeof visibleSubgroups }[] = [];
+          for (const subgroup of visibleSubgroups) {
+            const last = characters.at(-1);
+            if (last?.character === subgroup.character) last.subgroups.push(subgroup);
+            else characters.push({ character: subgroup.character, subgroups: [subgroup] });
+          }
+
           return (
             <div key={genreGroup.genre}>
               <h2 className="mb-4 border-b-2 border-line pb-2 text-xl font-bold">{genreGroup.genre}</h2>
-              <div className="flex flex-col gap-7">
-                {visibleSubgroups.map((subgroup) => (
-                  <div key={`${subgroup.character}-${subgroup.series ?? ""}`}>
+              <div className="flex flex-col gap-8">
+                {characters.map(({ character: name, subgroups }) => (
+                  <section key={name} aria-label={`${genreGroup.genre} ${name}`}>
                     {/* "기타" 장르는 캐릭터도 항상 "기타"라, 장르 제목과 중복되는 캐릭터 제목은 생략한다. */}
-                    {!(genreGroup.genre === "기타" && subgroup.character === "기타") && (
+                    {!(genreGroup.genre === "기타" && name === "기타") && (
                       <h3 className="mb-3 flex items-baseline gap-2 rounded-xl bg-accent-soft px-3 py-2 text-base font-bold text-accent-ink">
-                        {subgroup.character}
-                        <span className="text-sm font-medium text-muted">
-                          {subgroup.series ? `${subgroup.series} · ` : ""}{subgroup.items.length}
-                        </span>
+                        {name}
+                        <span className="text-sm font-medium text-muted">{subgroups.reduce((n, sg) => n + sg.items.length, 0)}</span>
                       </h3>
                     )}
-                    {showGrid ? (
-                      <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-                        {subgroup.items.map((item) => (
-                          <li key={item.id}><ItemGridCard item={item} href={itemHref(item.id, from)} /></li>
-                        ))}
-                      </ul>
-                    ) : (
-                    <ul className="flex flex-col gap-2">
-                      {subgroup.items.map((item) => (
-                        <li
-                          key={item.id}
-                          className="flex items-start gap-3 rounded-2xl border border-line bg-surface shadow-card p-3"
-                        >
-                          {selectMode && (
-                            <input type="checkbox" name="itemIds" value={item.id} className="mt-1 h-6 w-6" />
+                    {/* 시리즈 없는 품목은 물품 종류별로 먼저, 시리즈가 있으면 시리즈 > 물품 종류로 묶는다. */}
+                    <div className="flex flex-col gap-6">
+                      {subgroups.map((subgroup) => (
+                        <div key={subgroup.series ?? ""}>
+                          {subgroup.series && (
+                            <h4 className="mb-2 border-l-4 border-accent/60 pl-2 text-base font-bold">{subgroup.series}</h4>
                           )}
-                          <ItemCardWithDelivery {...item} href={itemHref(item.id, from)}
-                            className="flex-1" showGenreCharacter={false} showDeliveryAction={!selectMode} />
-                        </li>
+                          <div className="flex flex-col gap-4">
+                            {byItemType(subgroup.items).map(([itemType, typeItems]) => (
+                              <div key={itemType}>
+                                <h5 className="mb-2 text-sm font-semibold text-muted">{itemType}</h5>
+                                {showGrid ? (
+                                  <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+                                    {typeItems.map((item) => (
+                                      <li key={item.id}><ItemGridCard item={item} href={itemHref(item.id, from)} /></li>
+                                    ))}
+                                  </ul>
+                                ) : (
+                                  <ul className="flex flex-col gap-2">
+                                    {typeItems.map((item) => (
+                                      <li key={item.id} className="flex items-start gap-3 rounded-2xl border border-line bg-surface shadow-card p-3">
+                                        {selectMode && (
+                                          <input type="checkbox" name="itemIds" value={item.id} className="mt-1 h-6 w-6" />
+                                        )}
+                                        <ItemCardWithDelivery {...item} href={itemHref(item.id, from)}
+                                          className="flex-1" showGenreCharacter={false} showItemType={false} showSeries={false} showDeliveryAction={!selectMode} />
+                                      </li>
+                                    ))}
+                                  </ul>
+                                )}
+                              </div>
+                            ))}
+                          </div>
+                        </div>
                       ))}
-                    </ul>
-                    )}
-                  </div>
+                    </div>
+                  </section>
                 ))}
               </div>
             </div>

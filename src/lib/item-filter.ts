@@ -41,7 +41,8 @@ export function parseItemFilter(searchParams: { q?: string; status?: string; pen
   return {
     q: searchParams.q ?? "", status, view, genre,
     character: genre ? searchParams.character || null : null,
-    hideSell: searchParams.hideSell === "1",
+    // 주소에 없으면 null을 돌려줘 화면이 기기에 기억된 "판매 예정 빼기" 설정을 쓰게 한다.
+    hideSell: searchParams.hideSell === "1" ? true : null,
   };
 }
 

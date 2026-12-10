@@ -1047,14 +1047,14 @@ test("보고 있는 탭을 다시 누르면 필터는 그대로 두고 맨 위�
   await expect(page).toHaveURL(/\/items$/);
 });
 
-test("품목 목록을 내려도 검색창과 상태 칩은 화면 위에 남는다", async ({ page }) => {
+test("품목 목록을 내려도 검색창·상태 칩·품목 등록 버튼은 화면 위에 남는다", async ({ page }) => {
   await importFixture(page, (db) => {
     for (let i = 0; i < 25; i++) db.item.create({ data: { genre: "장르", character: "캐릭터", itemType: "인형", detail: `긴 목록 품목 ${i}`, quantity: 1, price: 1000, purchasedAt: new Date(), isPhysical: true } });
   });
   await page.goto("/items");
   await expect(page.getByText("긴 목록 품목 24")).toBeVisible();
   await expect.poll(() => page.evaluate(() => { window.scrollTo(0, 1500); return window.scrollY; })).toBeGreaterThan(1000);
-  for (const target of [page.getByLabel("품목 검색"), page.getByRole("group", { name: "상태 필터" })]) {
+  for (const target of [page.getByLabel("품목 검색"), page.getByRole("group", { name: "상태 필터" }), page.getByRole("link", { name: "+ 품목 등록" })]) {
     const box = (await target.boundingBox())!;
     expect(box.y).toBeGreaterThanOrEqual(0);
     expect(box.y).toBeLessThan(120);
@@ -1287,4 +1287,35 @@ test("품목 탭 판매 예정 빼기: 다른 필터와 함께 쓰고, 주소·�
   await page.getByRole("group", { name: "상태 필터" }).getByRole("button", { name: /^판매 예정 / }).click();
   await expect(page.getByRole("button", { name: "판매 예정 빼기" })).toHaveCount(0);
   await expect(page.getByRole("link").filter({ hasText: "팔 예정 인형" })).toBeVisible();
+});
+
+test("품목 탭은 캐릭터 > 시리즈 > 물품 종류로 묶고, 판매 예정 빼기는 다시 열어도 기억한다", async ({ page }) => {
+  await importFixture(page, (db) => {
+    db.itemType.create({ data: { name: "키링" } });
+    db.item.create({ data: { genre: "장르", character: "캐릭터", itemType: "키링", detail: "시리즈 없는 키링", quantity: 1, price: 1000, isPhysical: true } });
+    db.item.create({ data: { genre: "장르", character: "캐릭터", series: "겨울 시리즈", itemType: "인형", detail: "겨울 인형", quantity: 1, price: 1000, isPhysical: true } });
+    db.item.create({ data: { genre: "장르", character: "캐릭터", series: "겨울 시리즈", itemType: "키링", detail: "겨울 키링", quantity: 1, price: 1000, isPhysical: true, holdPlan: "sell" } });
+  });
+  await page.goto("/items");
+  const section = page.getByRole("region", { name: "장르 캐릭터" });
+  // 캐릭터 제목은 하나, 그 아래 시리즈 없는 품목의 물품 종류 → 시리즈 제목 → 시리즈 안의 물품 종류 순서.
+  await expect(section.getByRole("heading", { level: 3 })).toHaveText(["캐릭터4"]);
+  await expect(section.getByRole("heading", { level: 4 })).toHaveText(["겨울 시리즈"]);
+  await expect(section.getByRole("heading", { level: 5 })).toHaveText(["인형", "키링", "인형", "키링"]);
+  await expect(section.getByRole("link").filter({ hasText: "겨울 키링" })).toBeVisible();
+
+  await page.getByRole("button", { name: "판매 예정 빼기" }).click();
+  await expect(section.getByRole("link").filter({ hasText: "겨울 키링" })).toHaveCount(0);
+  await expect(section.getByRole("heading", { level: 5 })).toHaveText(["인형", "키링", "인형"]);
+  // 다른 탭에 갔다 오거나 새로 열어도 켜진 채로 유지된다.
+  await tab(page, "홈").click();
+  await tab(page, "품목").click();
+  await expect(page.getByRole("button", { name: "판매 예정 빼기" })).toHaveAttribute("aria-pressed", "true");
+  await page.goto("/items?status=physical");
+  await expect(page.getByRole("button", { name: "판매 예정 빼기" })).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByRole("link").filter({ hasText: "겨울 키링" })).toHaveCount(0);
+  await page.getByRole("button", { name: "판매 예정 빼기" }).click();
+  await page.goto("/items");
+  await expect(page.getByRole("button", { name: "판매 예정 빼기" })).toHaveAttribute("aria-pressed", "false");
+  await expect(page.getByRole("link").filter({ hasText: "겨울 키링" })).toBeVisible();
 });
