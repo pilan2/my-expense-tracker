@@ -22,20 +22,36 @@ type Filterable = {
 
 export type ItemView = "list" | "grid";
 
+// 장르·캐릭터로 좁히기와 "판매 예정 빼기"는 상태 필터와 함께 쓸 수 있다.
+export type ItemNarrowing = { genre?: string | null; character?: string | null; hideSell?: boolean };
+export type ItemFilter = ItemNarrowing & { q: string; status: ItemStatusFilter; view?: ItemView };
+
+const holdPlanStatuses: ItemStatusFilter[] = ["sell", "keep", "undecided"];
+// 보유 계획으로 고른 상태에서는 "판매 예정 빼기"가 뜻이 없으므로 무시한다.
+export const canHideSell = (status: ItemStatusFilter) => !holdPlanStatuses.includes(status);
+
 // 이전 "배송비 미정만 보기" 링크(?pending=1)도 같은 필터로 연다.
-export function parseItemFilter(searchParams: { q?: string; status?: string; pending?: string; view?: string }) {
+export function parseItemFilter(searchParams: { q?: string; status?: string; pending?: string; view?: string; genre?: string; character?: string; hideSell?: string }) {
   const status = itemStatusFilters.some((filter) => filter.id === searchParams.status)
     ? (searchParams.status as ItemStatusFilter)
     : searchParams.pending === "1" ? "shipping-fee" : "all";
   // 주소에 보기 방식이 없으면 null을 돌려줘 화면이 기기에 기억된 설정을 쓰게 한다.
   const view: ItemView | null = searchParams.view === "grid" || searchParams.view === "list" ? searchParams.view : null;
-  return { q: searchParams.q ?? "", status, view };
+  const genre = searchParams.genre || null;
+  return {
+    q: searchParams.q ?? "", status, view, genre,
+    character: genre ? searchParams.character || null : null,
+    hideSell: searchParams.hideSell === "1",
+  };
 }
 
-export function itemFilterHref(q: string, status: ItemStatusFilter, view: ItemView = "list") {
+export function itemFilterHref({ q, status, view = "list", genre, character, hideSell }: ItemFilter) {
   const params = new URLSearchParams();
   if (q.trim()) params.set("q", q.trim());
   if (status !== "all") params.set("status", status);
+  if (genre) params.set("genre", genre);
+  if (genre && character) params.set("character", character);
+  if (hideSell && canHideSell(status)) params.set("hideSell", "1");
   if (view === "grid") params.set("view", "grid");
   const query = params.toString();
   return query ? `/items?${query}` : "/items";
@@ -44,7 +60,10 @@ export function itemFilterHref(q: string, status: ItemStatusFilter, view: ItemVi
 // 띄어쓰기·대소문자 차이로 못 찾는 일이 없도록 비교 전에 둘 다 정규화한다.
 const normalize = (value: string) => value.toLowerCase().replace(/\s+/g, "");
 
-export function matchesItemFilter(item: Filterable, q: string, status: ItemStatusFilter) {
+export function matchesItemFilter(item: Filterable, q: string, status: ItemStatusFilter, narrowing: ItemNarrowing = {}) {
+  if (narrowing.genre && item.genre !== narrowing.genre) return false;
+  if (narrowing.genre && narrowing.character && item.character !== narrowing.character) return false;
+  if (narrowing.hideSell && canHideSell(status) && item.holdPlan === "sell") return false;
   const query = normalize(q);
   if (query) {
     const text = [item.genre, item.character, item.series, item.itemType, item.detail, item.maker, item.organizer, item.memo]

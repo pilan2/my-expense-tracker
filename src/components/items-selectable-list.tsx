@@ -5,7 +5,7 @@ import { useState } from "react";
 import { LocalForm } from "@/components/local-form";
 import { assignShippingFee } from "@/lib/actions/shipping";
 import { bulkSetHoldPlan } from "@/lib/actions/items";
-import { itemFilterHref, itemStatusFilters, matchesItemFilter, type ItemStatusFilter, type ItemView } from "@/lib/item-filter";
+import { canHideSell, itemFilterHref, itemStatusFilters, matchesItemFilter, type ItemFilter, type ItemStatusFilter } from "@/lib/item-filter";
 import { ItemGridCard } from "@/components/item-grid-card";
 import { ItemViewToggle } from "@/components/item-view-toggle";
 import { saveItemView } from "@/lib/item-view";
@@ -22,47 +22,55 @@ type GenreGroup = { genre: string; subgroups: Subgroup[] };
 
 export function ItemsSelectableList({
   groups,
-  initialQuery,
-  initialStatus,
-  initialView,
+  initial,
 }: {
   groups: GenreGroup[];
-  initialQuery: string;
-  initialStatus: ItemStatusFilter;
-  initialView: ItemView;
+  initial: Required<ItemFilter>;
 }) {
   // 선택 모드: 묶음 판매·배송비 나누기("sale") 또는 보유 계획 한꺼번에 지정("plan").
   const [mode, setMode] = useState<"sale" | "plan" | null>(null);
   const selectMode = mode !== null;
   const setSelectMode = (on: boolean) => setMode(on ? "sale" : null);
-  const [query, setQuery] = useState(initialQuery);
-  const [status, setStatus] = useState(initialStatus);
-  const [view, setView] = useState(initialView);
+  const [filter, setFilter] = useState(initial);
+  const { q: query, status, view, genre, character, hideSell } = filter;
   const pendingOnly = status === "shipping-fee";
-  const from = itemFilterHref(query, status, view);
+  const from = itemFilterHref(filter);
   // 선택 모드에서는 체크박스가 필요해 목록 보기로만 보여준다.
   const showGrid = view === "grid" && !selectMode;
 
   // 입력할 때마다 화면을 다시 열면 검색창 포커스가 사라지므로, 주소만 조용히 바꿔서
   // 상세에서 돌아왔을 때와 새로고침 때 같은 검색 결과를 다시 보여준다.
-  function update(nextQuery: string, nextStatus: ItemStatusFilter, nextView: ItemView = view) {
-    setQuery(nextQuery); setStatus(nextStatus); setView(nextView);
-    if (nextView !== view) saveItemView(nextView);
-    if (nextStatus !== status) setSelectMode(false);
-    try { history.replaceState(history.state, "", itemFilterHref(nextQuery, nextStatus, nextView)); } catch {}
+  function update(changes: Partial<Required<ItemFilter>>) {
+    const next = { ...filter, ...changes };
+    // 장르를 바꾸면 이전 장르의 캐릭터 선택은 뜻이 없어진다.
+    if (changes.genre !== undefined && changes.genre !== genre) next.character = null;
+    setFilter(next);
+    if (next.view !== view) saveItemView(next.view);
+    if (next.status !== status) setSelectMode(false);
+    try { history.replaceState(history.state, "", itemFilterHref(next)); } catch {}
   }
+  const narrowing = { genre, character, hideSell };
 
   const filteredGroups = groups
     .map((genreGroup) => ({
       ...genreGroup,
       subgroups: genreGroup.subgroups
-        .map((subgroup) => ({ ...subgroup, items: subgroup.items.filter((item) => matchesItemFilter(item, query, status)) }))
+        .map((subgroup) => ({ ...subgroup, items: subgroup.items.filter((item) => matchesItemFilter(item, query, status, narrowing)) }))
         .filter((subgroup) => subgroup.items.length > 0),
     }))
     .filter((genreGroup) => genreGroup.subgroups.length > 0);
   const resultCount = filteredGroups.reduce((sum, g) => sum + g.subgroups.reduce((n, sg) => n + sg.items.length, 0), 0);
   const allItems = groups.flatMap((g) => g.subgroups.flatMap((sg) => sg.items));
-  const countFor = (filter: ItemStatusFilter) => allItems.filter((item) => matchesItemFilter(item, query, filter)).length;
+  const countFor = (option: ItemStatusFilter) => allItems.filter((item) => matchesItemFilter(item, query, option, narrowing)).length;
+  // 장르·캐릭터 선택지의 개수는 다른 조건(검색·상태·판매 예정 빼기)만 적용한 값이다.
+  const countIn = (g: string, c?: string) =>
+    allItems.filter((item) => matchesItemFilter(item, query, status, { genre: g, character: c, hideSell })).length;
+  const genreNames = groups.map((g) => g.genre);
+  if (genre && !genreNames.includes(genre)) genreNames.push(genre);
+  const characterNames = genre
+    ? [...new Set(groups.find((g) => g.genre === genre)?.subgroups.map((sg) => sg.character) ?? [])]
+    : [];
+  if (genre && character && !characterNames.includes(character)) characterNames.push(character);
 
   return (
     <>
@@ -73,7 +81,7 @@ export function ItemsSelectableList({
           aria-label="품목 검색"
           placeholder="세부사항·캐릭터·제작자·메모 검색"
           value={query}
-          onChange={(event) => update(event.target.value, status)}
+          onChange={(event) => update({ q: event.target.value })}
           // 모바일 키보드의 검색 버튼은 키보드만 닫는다.
           onKeyDown={(event) => { if (event.key === "Enter") { event.preventDefault(); event.currentTarget.blur(); } }}
           className={`${inputClass} w-full`}
@@ -84,7 +92,7 @@ export function ItemsSelectableList({
               key={filter.id}
               type="button"
               aria-pressed={status === filter.id}
-              onClick={() => update(query, filter.id)}
+              onClick={() => update({ status: filter.id })}
               className={`min-h-11 shrink-0 whitespace-nowrap rounded-full border px-4 text-sm ${
                 status === filter.id
                   ? "border-accent bg-accent font-semibold text-on-accent"
@@ -96,9 +104,30 @@ export function ItemsSelectableList({
           ))}
         </div>
       </div>
-      <div className="mb-4 flex items-center justify-between gap-3">
+      {/* 예전 장르 화면 대신, 전체 목록을 장르·캐릭터로 좁혀 본다. */}
+      <div className="mb-2 grid grid-cols-2 gap-2">
+        <select aria-label="장르 필터" value={genre ?? ""} onChange={(event) => update({ genre: event.target.value || null })}
+          className={`${inputClass} min-w-0 ${genre ? "border-accent font-semibold text-accent-ink" : ""}`}>
+          <option value="">장르 전체</option>
+          {genreNames.map((name) => <option key={name} value={name}>{name} ({countIn(name)})</option>)}
+        </select>
+        <select aria-label="캐릭터 필터" value={character ?? ""} disabled={!genre} onChange={(event) => update({ character: event.target.value || null })}
+          className={`${inputClass} min-w-0 disabled:opacity-50 ${character ? "border-accent font-semibold text-accent-ink" : ""}`}>
+          <option value="">{genre ? "캐릭터 전체" : "장르를 먼저 골라요"}</option>
+          {characterNames.map((name) => <option key={name} value={name}>{name} ({countIn(genre!, name)})</option>)}
+        </select>
+      </div>
+      <div className="mb-4 flex items-center justify-between gap-2">
         <p role="status" className="text-sm text-muted">{resultCount}개 품목</p>
-        <ItemViewToggle view={view} onChange={(option) => update(query, status, option)} />
+        <div className="flex items-center gap-2">
+          {canHideSell(status) && (
+            <button type="button" aria-pressed={hideSell} onClick={() => update({ hideSell: !hideSell })}
+              className={`min-h-11 shrink-0 whitespace-nowrap rounded-full border px-3 text-sm ${hideSell ? "border-accent bg-accent font-semibold text-on-accent" : "border-line bg-surface"}`}>
+              판매 예정 빼기
+            </button>
+          )}
+          <ItemViewToggle view={view} onChange={(option) => update({ view: option })} />
+        </div>
       </div>
 
       {resultCount === 0 ? (

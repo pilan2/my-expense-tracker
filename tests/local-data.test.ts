@@ -3,7 +3,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createRepository } from "../src/lib/local/repository";
 import { emptyData, validateData, upgradeStoredData } from "../src/lib/local/models";
-import { planProductLink, summarizeProductGroup, collapseProductGroups } from "../src/lib/product-groups";
+import { planProductLink, summarizeProductGroup } from "../src/lib/product-groups";
 import { initializeDatabase, transaction, transactionData, currentData, stageImage, readImage } from "../src/lib/local/database";
 import { parseBackup } from "../src/lib/local/backup";
 
@@ -126,8 +126,6 @@ test("같은 물품 묶음: 연결·묶음 합치기·혼자 남으면 해제·�
 
   const summary = summarizeProductGroup(data.item.map(i => ({ ...i, remainingQuantity: i.quantity })));
   assert.deepEqual([summary.count, summary.quantity, summary.averagePrice, summary.minPrice, summary.maxPrice], [4, 12, 10500, 9000, 12000]);
-  const entries = collapseProductGroups([...data.item, db.item.create({ data: itemInput })]);
-  assert.deepEqual(entries.map(e => e.items.length), [4, 1]);
 
   db.item.delete({ where: { id: a.id } }); db.item.delete({ where: { id: b.id } });
   assert.ok(group(c.id));

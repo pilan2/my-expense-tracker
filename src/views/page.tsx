@@ -14,8 +14,6 @@ import { itemHref } from "@/lib/nav";
 import { won, signedWon } from "@/lib/money";
 import { profitColor, buttonClass, cardClass, chipClass, linkClass, saleColor, SectionHeader } from "@/components/ui";
 
-const shortcutClass = "inline-flex min-h-11 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border border-line bg-surface px-4 text-sm font-medium shadow-card hover:bg-accent-soft";
-
 export default function Home() {
   const [summary, items, upcomingShipments, recentPurchases, recentSales, currentMonth] = [
     getCategorySummary(),
@@ -46,20 +44,6 @@ export default function Home() {
           + 품목 등록
         </Link>
       </div>
-
-      {/* 특정 장르만 골라 보는 입구라, 전체 흐름을 보는 통계(아래 이번 달 금액 옆)와 따로 둔다. */}
-      {summary.genres.length > 0 && (
-        <nav aria-label="장르별 보기" className="-mt-3">
-          <p className="mb-1.5 text-xs font-semibold text-muted">장르별 보기</p>
-          <div className="-mx-5 flex gap-2 overflow-x-auto px-5 pb-1 sm:-mx-6 sm:px-6">
-            {summary.genres.map((genre) => (
-              <Link key={genre.name} href={`/browse/${encodeURIComponent(genre.name)}`} className={shortcutClass}>
-                {genre.name}
-              </Link>
-            ))}
-          </div>
-        </nav>
-      )}
 
       <BackupReminder />
 

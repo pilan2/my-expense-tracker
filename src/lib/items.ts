@@ -16,19 +16,6 @@ export  function getItems(options?: { pendingShippingOnly?: boolean }) {
   }));
 }
 
-// 장르 화면에서 쓰는, 해당 장르의 아직 남아 있는(다 팔리지 않은) 품목. 캐릭터는 화면에서 거른다.
-export  function getItemsByGenre(genre: string) {
-  const items = db.item.findMany({
-    where: { genre },
-    orderBy: { createdAt: "desc" },
-    include: { sales: SALES_FOR_CARD },
-  });
-
-  return items
-    .map((item) => ({ ...item, remainingQuantity: calcRemainingQuantity(item.quantity, item.sales) }))
-    .filter((item) => item.remainingQuantity > 0);
-}
-
 // 묶음 판매 화면에서, 체크박스로 선택된 품목 id들만.
 export  function getItemsByIds(ids: string[]) {
   const items = db.item.findMany({

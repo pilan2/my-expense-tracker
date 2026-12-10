@@ -26,23 +26,6 @@ export function summarizeProductGroup(items: { quantity: number; remainingQuanti
   };
 }
 
-// 목록 순서를 유지하면서, 같은 묶음 품목이 2개 이상이면 첫 품목 자리에 하나로 모은다.
-export function collapseProductGroups<T extends Linkable>(items: T[]) {
-  const counts = countProductGroups(items);
-  const entries: { key: string; items: T[] }[] = [];
-  const byGroup = new Map<string, T[]>();
-  for (const item of items) {
-    const groupId = item.productGroupId;
-    if (!groupId || counts.get(groupId)! < 2) { entries.push({ key: item.id, items: [item] }); continue; }
-    const existing = byGroup.get(groupId);
-    if (existing) { existing.push(item); continue; }
-    const group = [item];
-    byGroup.set(groupId, group);
-    entries.push({ key: `group:${groupId}`, items: group });
-  }
-  return entries;
-}
-
 export function countProductGroups(items: Linkable[]) {
   const counts = new Map<string, number>();
   for (const item of items) if (item.productGroupId) counts.set(item.productGroupId, (counts.get(item.productGroupId) ?? 0) + 1);

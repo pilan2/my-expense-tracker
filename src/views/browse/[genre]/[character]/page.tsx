@@ -1,8 +1,7 @@
 import { redirect } from "@/lib/local/navigation";
+import { itemFilterHref } from "@/lib/item-filter";
 
-// 예전 캐릭터별 화면 주소는 장르 화면의 캐릭터 필터로 보낸다.
+// 예전 캐릭터별 화면 주소는 품목 목록의 장르·캐릭터 필터로 보낸다.
 export default function BrowseCharacterRedirect({ params }: { params: { genre: string; character: string } }) {
-  const genre = decodeURIComponent(params.genre);
-  const character = decodeURIComponent(params.character);
-  return redirect(`/browse/${encodeURIComponent(genre)}?character=${encodeURIComponent(character)}`);
+  return redirect(itemFilterHref({ q: "", status: "all", genre: decodeURIComponent(params.genre), character: decodeURIComponent(params.character) }));
 }

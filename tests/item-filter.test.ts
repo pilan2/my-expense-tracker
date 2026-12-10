@@ -31,9 +31,27 @@ test("보유 계획 필터: 남아 있는 품목만 판매 예정·소장·미�
 });
 
 test("주소 변환과 이전 배송비 미정 링크 호환", () => {
-  assert.deepEqual(parseItemFilter({ pending: "1" }), { q: "", status: "shipping-fee", view: null });
-  assert.deepEqual(parseItemFilter({ status: "모름", q: "키링", view: "grid" }), { q: "키링", status: "all", view: "grid" });
-  assert.equal(itemFilterHref("", "all", "grid"), "/items?view=grid");
-  assert.equal(itemFilterHref("", "all"), "/items");
-  assert.equal(itemFilterHref(" 키링 ", "sold"), "/items?q=%ED%82%A4%EB%A7%81&status=sold");
+  assert.deepEqual(parseItemFilter({ pending: "1" }), { q: "", status: "shipping-fee", view: null, genre: null, character: null, hideSell: false });
+  assert.deepEqual(parseItemFilter({ status: "모름", q: "키링", view: "grid" }), { q: "키링", status: "all", view: "grid", genre: null, character: null, hideSell: false });
+  assert.equal(itemFilterHref({ q: "", status: "all", view: "grid" }), "/items?view=grid");
+  assert.equal(itemFilterHref({ q: "", status: "all" }), "/items");
+  assert.equal(itemFilterHref({ q: " 키링 ", status: "sold" }), "/items?q=%ED%82%A4%EB%A7%81&status=sold");
+});
+
+test("장르·캐릭터로 좁히기와 판매 예정 빼기는 상태 필터와 함께 쓴다", () => {
+  const other = { ...base, genre: "다른장르", character: "다른캐릭터" };
+  assert.ok(matchesItemFilter(base, "", "all", { genre: "장르" }) && !matchesItemFilter(other, "", "all", { genre: "장르" }));
+  assert.ok(matchesItemFilter(base, "", "all", { genre: "장르", character: "캐릭터" }));
+  assert.ok(!matchesItemFilter({ ...base, character: "또다른" }, "", "all", { genre: "장르", character: "캐릭터" }));
+  const sell = { ...base, holdPlan: "sell" as const };
+  assert.ok(!matchesItemFilter(sell, "", "all", { hideSell: true }) && matchesItemFilter(base, "", "all", { hideSell: true }));
+  assert.ok(!matchesItemFilter({ ...sell, isPhysical: true }, "", "physical", { hideSell: true }));
+  // 판매 예정만 골라 보는 중이면 빼기는 무시한다.
+  assert.ok(matchesItemFilter(sell, "", "sell", { hideSell: true }));
+  assert.deepEqual(parseItemFilter({ genre: "장르", character: "캐릭터", hideSell: "1" }), { q: "", status: "all", view: null, genre: "장르", character: "캐릭터", hideSell: true });
+  // 장르 없이 캐릭터만 온 주소는 캐릭터를 무시한다.
+  assert.equal(parseItemFilter({ character: "캐릭터" }).character, null);
+  assert.equal(itemFilterHref({ q: "", status: "physical", genre: "장르", character: "캐릭터", hideSell: true }),
+    "/items?status=physical&genre=%EC%9E%A5%EB%A5%B4&character=%EC%BA%90%EB%A6%AD%ED%84%B0&hideSell=1");
+  assert.equal(itemFilterHref({ q: "", status: "sell", hideSell: true }), "/items?status=sell");
 });
