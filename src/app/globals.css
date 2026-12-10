@@ -151,3 +151,11 @@ body {
   word-break: keep-all;
   overflow-wrap: break-word;
 }
+
+/* react-image-crop은 터치 화면(pointer: coarse)에서 변 가운데 손잡이와 변 끌기 영역을 숨겨 꼭짓점으로만
+   크기를 바꿀 수 있다. 휴대폰에서도 변을 잡고 한 방향으로만 늘리고 줄일 수 있게 다시 보이고 넓힌다. */
+@media (pointer: coarse) {
+  .ReactCrop .ReactCrop__drag-handle:is(.ord-n, .ord-e, .ord-s, .ord-w) { display: block; }
+  .ReactCrop .ReactCrop__drag-bar:is(.ord-n, .ord-e, .ord-s, .ord-w) { display: block; }
+  .ReactCrop { --rc-drag-bar-size: 28px; }
+}

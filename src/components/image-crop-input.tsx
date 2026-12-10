@@ -8,6 +8,9 @@ import { buttonClass, linkClass } from "@/components/ui";
 
 type Stage = "closed" | "rotate" | "crop";
 
+// 사진을 오래 누르면 휴대폰 브라우저가 복사·다운로드·공유 메뉴를 띄워 회전·자르기 손동작을 방해한다.
+const noImageMenu = "select-none [-webkit-touch-callout:none] [-webkit-user-drag:none]";
+
 // 사진을 고르면 바로 폼에 붙지 않고, 먼저 회전 각도를 정한 뒤(1단계), 그 결과물 위에서
 // 자유 비율로 자른다(2단계). "적용"을 누르면 최종 결과를 hidden 파일 입력(name={name})에
 // 넣어서, 폼 제출 시 이 결과물이 올라간다.
@@ -89,7 +92,8 @@ export function ImageCropInput({ name, className, initialFile, onFileChange }: {
       <div className="flex flex-wrap items-center gap-3">
         {hasPreview && (
           // eslint-disable-next-line @next/next/no-img-element
-          <img ref={previewRef} src={previewUrl ?? undefined} alt="선택한 사진" className="h-24 w-24 rounded-md object-cover" />
+          <img ref={previewRef} src={previewUrl ?? undefined} alt="선택한 사진" draggable={false} onContextMenu={(e) => e.preventDefault()}
+            className={`h-24 w-24 rounded-md object-cover ${noImageMenu}`} />
         )}
         <label
           className={
@@ -115,6 +119,7 @@ export function ImageCropInput({ name, className, initialFile, onFileChange }: {
       <dialog
         ref={dialogRef}
         onClose={() => setStage("closed")}
+        onContextMenu={(e) => e.preventDefault()}
         className="m-auto w-full max-w-md rounded-md border border-neutral-200 bg-surface p-4 backdrop:bg-black/50 dark:border-neutral-700 dark:bg-neutral-900"
       >
         {stage === "rotate" && rawImageSrc && (
@@ -124,8 +129,9 @@ export function ImageCropInput({ name, className, initialFile, onFileChange }: {
               <img
                 src={rawImageSrc}
                 alt=""
+                draggable={false}
                 style={{ transform: `rotate(${rotation}deg)` }}
-                className="max-h-full max-w-full object-contain transition-transform"
+                className={`max-h-full max-w-full object-contain transition-transform ${noImageMenu}`}
               />
             </div>
             <label className="flex flex-col gap-1 text-xs text-neutral-500">
@@ -161,7 +167,12 @@ export function ImageCropInput({ name, className, initialFile, onFileChange }: {
         {stage === "crop" && flatImageSrc && (
           <div className="flex flex-col gap-3">
             <div className="flex max-h-[60vh] w-full items-center justify-center rounded-md bg-neutral-100 dark:bg-neutral-800">
+              {/* keepSelection: 박스 바깥 빈 곳을 눌렀다 떼도 새 박스를 그리지 않고 지금 박스를 유지한다. */}
               <ReactCrop
+                keepSelection
+                minWidth={24}
+                minHeight={24}
+                className={noImageMenu}
                 crop={crop}
                 onChange={(_, percentCrop) => setCrop(percentCrop)}
                 onComplete={(_, percentCrop) => setCompletedCrop(percentCrop)}
@@ -171,6 +182,8 @@ export function ImageCropInput({ name, className, initialFile, onFileChange }: {
                   src={flatImageSrc}
                   alt=""
                   onLoad={handleImageLoad}
+                  draggable={false}
+                  className={noImageMenu}
                   style={{ maxHeight: "60vh", maxWidth: "100%", display: "block" }}
                 />
               </ReactCrop>

@@ -1211,3 +1211,44 @@ test("달 넘기기 띠: 끄는 동안 옆 달이 이어 붙어 손가락을 따
   await expect(label).toBeVisible();
   await expect.poll(async () => Math.abs((await panels.first().boundingBox())!.x - panelBefore.x)).toBeLessThan(1);
 });
+
+test("사진 자르기: 길게 눌러도 이미지 메뉴가 뜨지 않고, 빈 곳을 눌러도 박스 유지, 변을 잡고 크기 조절", async ({ page }) => {
+  await importFixture(page);
+  await page.goto("/items/item-1?mode=edit");
+  const dataUrl = await page.evaluate(() => {
+    const canvas = document.createElement("canvas"); canvas.width = 400; canvas.height = 400;
+    const ctx = canvas.getContext("2d")!; ctx.fillStyle = "#3399ff"; ctx.fillRect(0, 0, 400, 400);
+    return canvas.toDataURL("image/png");
+  });
+  await page.getByLabel("사진 선택", { exact: true }).setInputFiles({ name: "blue.png", mimeType: "image/png", buffer: Buffer.from(dataUrl.split(",")[1], "base64") });
+  const dialog = page.locator("dialog[open]");
+  const menuBlocked = (target: import("@playwright/test").Locator) => target.evaluate((el) => !el.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true })));
+  expect(await menuBlocked(dialog.locator("img"))).toBe(true);
+  await page.getByRole("button", { name: "다음: 자르기", exact: true }).click();
+  const selection = dialog.locator(".ReactCrop__crop-selection");
+  await expect(selection).toBeVisible();
+  expect(await menuBlocked(dialog.locator("img"))).toBe(true);
+  const before = (await selection.boundingBox())!;
+
+  // 박스 바깥 빈 곳(사진 왼쪽 위 가장자리)을 눌렀다 떼도 박스는 그대로다.
+  const image = (await dialog.locator(".ReactCrop").boundingBox())!;
+  await page.mouse.move(image.x + 3, image.y + 3);
+  await page.mouse.down(); await page.mouse.up();
+  await page.waitForTimeout(100);
+  const afterTap = (await selection.boundingBox())!;
+  expect(Math.abs(afterTap.width - before.width)).toBeLessThan(1);
+  expect(Math.abs(afterTap.height - before.height)).toBeLessThan(1);
+
+  // 터치 화면에서도 변 가운데 손잡이가 보이고, 위쪽 변을 끌면 높이만 줄어든다.
+  const top = dialog.locator(".ReactCrop__drag-handle.ord-n");
+  await expect(top).toBeVisible();
+  const handle = (await top.boundingBox())!;
+  await page.mouse.move(handle.x + handle.width / 2, handle.y + handle.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(handle.x + handle.width / 2, handle.y + handle.height / 2 + 60, { steps: 5 });
+  await page.mouse.up();
+  const afterEdge = (await selection.boundingBox())!;
+  expect(Math.abs(afterEdge.width - before.width)).toBeLessThan(1);
+  expect(before.height - afterEdge.height).toBeGreaterThan(40);
+  await expect(dialog.locator(".ReactCrop__drag-bar.ord-e")).toBeVisible();
+});
