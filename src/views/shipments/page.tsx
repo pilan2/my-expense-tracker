@@ -5,7 +5,7 @@ import Link, { replaceUrlQuietly } from "@/lib/local/navigation";
 import { getShipmentsInMonth, getUpcomingShipments, getShipmentsOnDate } from "@/lib/items";
 import { getMonthGrid, shiftMonth } from "@/lib/calendar";
 import { parseMonthParam, monthParamString } from "@/lib/month";
-import { useHorizontalSwipe } from "@/lib/use-horizontal-swipe";
+import { MonthCarousel, type MonthCarouselHandle } from "@/components/month-carousel";
 import { ItemCardWithDelivery } from "@/components/item-card-with-delivery";
 import { itemHref } from "@/lib/nav";
 import { formatShipDateLabel, formatDate } from "@/lib/dday";
@@ -90,7 +90,6 @@ export default  function ShipmentsPage({
   selectedDate?: string; onSelectDate: (date: string | undefined) => void;
 }) {
   const parsed = parseMonthParam(monthParam);
-  const [slideFrom, setSlideFrom] = useState<"prev" | "next" | null>(null);
   const now = new Date();
   const nowKey = now.getFullYear() * 12 + (now.getMonth() + 1);
   // 지난 달은 아직 수령하지 않은(배송이 오래 걸리는) 품목이 남아 있는 달까지만 볼 수 있게 한다.
@@ -99,36 +98,14 @@ export default  function ShipmentsPage({
   const { year, month } = parsed.year * 12 + parsed.month < oldestKey
     ? { year: now.getFullYear(), month: now.getMonth() + 1 }
     : parsed;
-
-  const allItems = getShipmentsInMonth(year, month);
   const currentMonthParam = monthParamString(year, month);
-
-  // 월 단위로만 아는 품목은 특정 날짜 칸에 넣을 수 없으니 달력 밑에 따로 보여준다.
-  const items = allItems.filter((item) => !item.shipDateApprox);
-  const approxItems = allItems.filter((item) => item.shipDateApprox);
-
-  const itemsByDay = new Map<number, typeof items>();
-  for (const item of items) {
-    const day = item.expectedShipDate!.getDate();
-    if (!itemsByDay.has(day)) itemsByDay.set(day, []);
-    itemsByDay.get(day)!.push(item);
-  }
-
-  const weeks = getMonthGrid(year, month);
   const prev = shiftMonth(year, month, -1);
   const next = shiftMonth(year, month, 1);
   const canGoPrev = prev.year * 12 + prev.month >= oldestKey;
+  const carousel = useRef<MonthCarouselHandle>(null);
 
-  const isCurrentMonth = now.getFullYear() === year && now.getMonth() + 1 === month;
-
-  function go(direction: "prev" | "next") {
-    const target = direction === "prev" ? prev : next;
-    setSlideFrom(direction);
-    onMonthChange(target.year, target.month);
-  }
   // 날짜를 누르면 다른 화면으로 넘어가지 않고 달력 아래에 그날 품목을 펼친다.
   const selected = selectedDate?.startsWith(`${currentMonthParam}-`) ? selectedDate : undefined;
-  const selectedItems = selected ? getShipmentsOnDate(selected) : [];
   const panelRef = useRef<HTMLElement>(null);
   const pickedByTap = useRef(false);
   useEffect(() => {
@@ -141,33 +118,67 @@ export default  function ShipmentsPage({
     pickedByTap.current = date !== selected;
     onSelectDate(date === selected ? undefined : date);
   }
-  const swipe = useHorizontalSwipe({ onPrev: () => go("prev"), onNext: () => go("next"), canPrev: canGoPrev });
+  const panel = (target: { year: number; month: number }) => ({
+    key: monthParamString(target.year, target.month),
+    node: <CalendarMonth year={target.year} month={target.month} />,
+  });
 
   return (
     <>
       <div className="mb-4 flex items-center justify-between">
-        <button type="button" disabled={!canGoPrev} onClick={() => go("prev")}
+        <button type="button" disabled={!canGoPrev} onClick={() => carousel.current?.go("prev")}
           className={canGoPrev ? linkClass : "inline-flex min-h-11 items-center text-sm text-neutral-300 dark:text-neutral-700"}>
           ← 이전달
         </button>
         <p className="font-medium">
           {year}년 {month}월
         </p>
-        <button type="button" onClick={() => go("next")} className={linkClass}>
+        <button type="button" onClick={() => carousel.current?.go("next")} className={linkClass}>
           다음달 →
         </button>
       </div>
 
-      {/* 달력 위를 좌우로 밀어도 달을 넘길 수 있다. */}
-      <div role="group" aria-label={`${year}년 ${month}월 달력`} {...swipe.handlers}
-        className={`touch-pan-y select-none ${swipe.offset ? "" : "transition-transform duration-150"}`} style={{ transform: swipe.offset ? `translateX(${swipe.offset}px)` : undefined }}>
-      <div key={currentMonthParam} className={slideFrom ? `slide-in-${slideFrom}` : undefined}>
       <div className="mb-1 grid grid-cols-7 gap-1 text-center text-xs font-medium text-neutral-500">
         {WEEKDAYS.map((d) => (
           <div key={d}>{d}</div>
         ))}
       </div>
 
+      {/* 날짜 칸부터 아래는 좌우로 밀어 이웃한 달로 이어서 넘길 수 있다. */}
+      <MonthCarousel ref={carousel} label={`${year}년 ${month}월 달력`}
+        prev={canGoPrev ? panel(prev) : null}
+        current={{ key: currentMonthParam, node: (
+          <CalendarMonth year={year} month={month} selected={selected} onToggleDate={toggleDate}
+            onClose={() => onSelectDate(undefined)} panelRef={panelRef} />
+        ) }}
+        next={panel(next)}
+        onPrev={() => onMonthChange(prev.year, prev.month)}
+        onNext={() => onMonthChange(next.year, next.month)} />
+    </>
+  );
+}
+
+function CalendarMonth({ year, month, selected, onToggleDate, onClose, panelRef }: {
+  year: number; month: number; selected?: string;
+  onToggleDate?: (date: string) => void; onClose?: () => void; panelRef?: React.Ref<HTMLElement>;
+}) {
+  const now = new Date();
+  const allItems = getShipmentsInMonth(year, month);
+  // 월 단위로만 아는 품목은 특정 날짜 칸에 넣을 수 없으니 달력 밑에 따로 보여준다.
+  const items = allItems.filter((item) => !item.shipDateApprox);
+  const approxItems = allItems.filter((item) => item.shipDateApprox);
+  const itemsByDay = new Map<number, typeof items>();
+  for (const item of items) {
+    const day = item.expectedShipDate!.getDate();
+    if (!itemsByDay.has(day)) itemsByDay.set(day, []);
+    itemsByDay.get(day)!.push(item);
+  }
+  const weeks = getMonthGrid(year, month);
+  const isCurrentMonth = now.getFullYear() === year && now.getMonth() + 1 === month;
+  const selectedItems = selected ? getShipmentsOnDate(selected) : [];
+
+  return (
+    <>
       <div className="flex flex-col gap-1">
         {weeks.map((week, i) => (
           <div key={i} className="grid grid-cols-7 gap-1">
@@ -177,7 +188,6 @@ export default  function ShipmentsPage({
               const dateStr = day
                 ? `${year}-${String(month).padStart(2, "0")}-${String(day).padStart(2, "0")}`
                 : null;
-
               const isSelected = !!dateStr && dateStr === selected;
 
               return (
@@ -190,7 +200,7 @@ export default  function ShipmentsPage({
                   {day && (
                     dayItems.length > 0 ? (
                       <button type="button" aria-pressed={isSelected} aria-label={`${month}월 ${day}일 발송 ${dayItems.length}개`}
-                        onClick={() => toggleDate(dateStr!)} className="block h-full w-full p-1 text-left">
+                        onClick={() => onToggleDate?.(dateStr!)} className="block h-full w-full p-1 text-left">
                         <p className={`mb-1 underline ${isSelected ? "font-bold text-accent-ink" : "text-neutral-500"}`}>{day}</p>
                         <div className="flex flex-col gap-0.5">
                           {dayItems.slice(0, 3).map((item) => (
@@ -216,14 +226,12 @@ export default  function ShipmentsPage({
           </div>
         ))}
       </div>
-      </div>
-      </div>
 
       {selected && (
         <section ref={panelRef} aria-label={`${month}월 ${Number(selected.slice(8))}일 발송 예정`} className="mt-4 scroll-mb-24 rounded-2xl bg-accent-soft p-3">
           <div className="mb-2 flex items-center justify-between gap-3">
             <h2 className="font-semibold text-accent-ink">{month}월 {Number(selected.slice(8))}일 발송 예정 · {selectedItems.length}개</h2>
-            <button type="button" onClick={() => onSelectDate(undefined)} className={linkClass}>닫기</button>
+            <button type="button" onClick={onClose} className={linkClass}>닫기</button>
           </div>
           <ul className="flex flex-col gap-2">
             {selectedItems.map((item) => (

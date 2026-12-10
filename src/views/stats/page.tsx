@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import Link, { replaceUrlQuietly } from "@/lib/local/navigation";
 import { getMonthlyTrends, getMonthlyTrendsByGenre, getGenreComparisonTrends } from "@/lib/trends";
 import { getPurchasesInMonth } from "@/lib/items";
@@ -8,7 +8,7 @@ import { getSalesInMonth, calcSaleProfit } from "@/lib/sales";
 import { getCatalogOrderMaps, compareNameByCatalogOrder, compareCharacterByCatalogOrder } from "@/lib/catalog";
 import { parseMonthParam, monthParamString } from "@/lib/month";
 import { shiftMonth } from "@/lib/calendar";
-import { useHorizontalSwipe } from "@/lib/use-horizontal-swipe";
+import { MonthCarousel, type MonthCarouselHandle } from "@/components/month-carousel";
 import { BackButton } from "@/components/back-button";
 import { HoldingsSummary } from "@/components/holdings-summary";
 import { TrendLineChart } from "@/components/trend-chart";
@@ -109,32 +109,26 @@ export default  function StatsPage({
     ? { year: now.getFullYear(), month: now.getMonth() + 1 }
     : parsed;
 
-  const [overall, byGenre, comparison, monthPurchases, monthSales, orderMaps] = [
+  const [overall, byGenre, comparison, orderMaps] = [
     getMonthlyTrends(),
     getMonthlyTrendsByGenre(),
     getGenreComparisonTrends(),
-    getPurchasesInMonth(year, month),
-    getSalesInMonth(year, month),
     getCatalogOrderMaps(),
   ] as const;
 
-  const from = monthHref(year, month);
   const prev = shiftMonth(year, month, -1);
   const next = shiftMonth(year, month, 1);
   const isNextMonthInFuture = next.year * 12 + next.month > nowKey;
   // 달을 바꿀 때 화면을 다시 열지 않아야 보던 위치(월별 내역)에서 스크롤이 튀지 않는다.
-  const [slideFrom, setSlideFrom] = useState<"prev" | "next" | null>(null);
   function moveMonth(target: { year: number; month: number }) {
-    setSlideFrom(target === prev ? "prev" : "next");
     setMonthParam(monthParamString(target.year, target.month));
     replaceUrlQuietly(monthHref(target.year, target.month));
   }
-  const swipe = useHorizontalSwipe({ onPrev: () => moveMonth(prev), onNext: () => moveMonth(next), canNext: !isNextMonthInFuture });
-  const monthGroups = groupByGenreCharacterSeries(monthPurchases, monthSales, orderMaps);
-  const monthTotals = monthGroups.reduce(
-    (acc, g) => ({ purchaseTotal: acc.purchaseTotal + g.purchaseTotal, saleTotal: acc.saleTotal + g.saleTotal }),
-    { purchaseTotal: 0, saleTotal: 0 },
-  );
+  const carousel = useRef<MonthCarouselHandle>(null);
+  const panel = (target: { year: number; month: number }) => ({
+    key: monthParamString(target.year, target.month),
+    node: <StatsMonth year={target.year} month={target.month} orderMaps={orderMaps} />,
+  });
 
   return (
     <div className="box-border mx-auto w-full max-w-3xl overflow-x-hidden p-6">
@@ -155,124 +149,23 @@ export default  function StatsPage({
 
           <div>
             <h2 className="mb-4 text-lg font-semibold">월별 구매/판매 내역</h2>
-            {/* 이 영역을 좌우로 밀어도 달을 넘길 수 있다. */}
-            <div role="group" aria-label={`${year}년 ${month}월 내역`} {...swipe.handlers}
-              className={`touch-pan-y ${swipe.offset ? "" : "transition-transform duration-150"}`}
-              style={{ transform: swipe.offset ? `translateX(${swipe.offset}px)` : undefined }}>
             <div className="mb-4 flex items-center justify-between text-sm">
-              <button type="button" onClick={() => moveMonth(prev)} className={linkClass}>
+              <button type="button" onClick={() => carousel.current?.go("prev")} className={linkClass}>
                 ← 이전달
               </button>
               <p className="font-medium">
                 {year}년 {month}월
               </p>
-              <button type="button" disabled={isNextMonthInFuture} onClick={() => moveMonth(next)}
+              <button type="button" disabled={isNextMonthInFuture} onClick={() => carousel.current?.go("next")}
                 className={isNextMonthInFuture ? "inline-flex min-h-11 items-center text-neutral-300 dark:text-neutral-700" : linkClass}>
                 다음달 →
               </button>
             </div>
 
-            <div key={`${year}-${month}`} className={slideFrom ? `slide-in-${slideFrom}` : undefined}>
-
-            {monthGroups.length === 0 ? (
-              <p className="py-6 text-center text-sm text-neutral-500">이 달에는 구매/판매 기록이 없습니다.</p>
-            ) : (
-              <>
-                <p className="mb-3 text-sm font-medium">
-                  합계: 구매 {won(monthTotals.purchaseTotal)} · 판매{" "}
-                  {won(monthTotals.saleTotal)}
-                </p>
-
-                <ul className="mb-4 flex flex-col gap-2">
-                  {monthGroups.map((genreGroup) => (
-                    <li
-                      key={genreGroup.genre}
-                      className="flex flex-col gap-1 rounded-md border border-neutral-200 px-4 py-2 text-sm sm:flex-row sm:items-center sm:justify-between dark:border-neutral-800"
-                    >
-                      <span className="font-medium">{genreGroup.genre}</span>
-                      <span className="text-neutral-500">
-                        구매 {won(genreGroup.purchaseTotal)} · 판매{" "}
-                        {won(genreGroup.saleTotal)}
-                      </span>
-                    </li>
-                  ))}
-                </ul>
-
-                <details>
-                  <summary className="flex min-h-11 cursor-pointer items-center text-sm underline">자세히 보기</summary>
-                  <div className="mt-4 flex flex-col gap-4">
-                    {monthGroups.map((genreGroup) => (
-                      <div
-                        key={genreGroup.genre}
-                        className="rounded-2xl border border-line bg-surface p-4 shadow-card"
-                      >
-                        <h3 className="mb-3 text-lg font-semibold">{genreGroup.genre}</h3>
-
-                        <div className="flex flex-col gap-3">
-                          {genreGroup.subgroups.map((subgroup) => (
-                            <div key={`${subgroup.character}-${subgroup.series ?? ""}`}>
-                              <h4 className="mb-2 text-base font-medium">
-                                {subgroup.character}
-                                {subgroup.series ? ` (${subgroup.series})` : ""}
-                              </h4>
-
-                              {subgroup.purchases.length > 0 && (
-                                <ul className="mb-2 flex flex-col gap-2">
-                                  {subgroup.purchases.map((item) => (
-                                    <li key={item.id}>
-                                      <ItemCardWithDelivery {...item} href={itemHref(item.id, from)}
-                                        className="block rounded-2xl border border-line bg-surface shadow-card border-l-4 border-l-chip-wait-ink p-3" showGenreCharacter={false}  />
-                                    </li>
-                                  ))}
-                                </ul>
-                              )}
-
-                              {subgroup.sales.length > 0 && (
-                                <ul className="flex flex-col gap-2">
-                                  {subgroup.sales.map((sale) => {
-                                    const profit = calcSaleProfit({
-                                      quantitySold: sale.quantitySold,
-                                      saleAmount: Number(sale.saleAmount),
-                                      item: {
-                                        price: Number(sale.item.price),
-                                        shippingFee: Number(sale.item.shippingFee),
-                                        quantity: sale.item.quantity,
-                                      },
-                                    });
-
-                                    return (
-                                      <li key={sale.id}>
-                                        <Link
-                                          href={itemHref(sale.itemId, from)}
-                                          className="flex flex-col gap-1 rounded-md border border-neutral-200 border-l-4 border-l-sale p-3 hover:opacity-70 sm:flex-row sm:items-center sm:justify-between dark:border-neutral-800 "
-                                        >
-                                          <p className="text-sm">{sale.item.detail}</p>
-                                          <p className="text-sm text-neutral-500">
-                                            {sale.quantitySold}개 · {won(Number(sale.saleAmount))}
-                                            · 손익{" "}
-                                            <span
-                                              className={`font-medium ${profitColor(profit)}`}
-                                            >
-                                              {signedWon(profit)}
-                                            </span>
-                                          </p>
-                                        </Link>
-                                      </li>
-                                    );
-                                  })}
-                                </ul>
-                              )}
-                            </div>
-                          ))}
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                </details>
-              </>
-            )}
-            </div>
-            </div>
+            {/* 연월 줄은 그대로 두고 아래 내역만 좌우로 밀어 이웃한 달로 이어서 넘긴다. */}
+            <MonthCarousel ref={carousel} label={`${year}년 ${month}월 내역`}
+              prev={panel(prev)} current={panel({ year, month })} next={isNextMonthInFuture ? null : panel(next)}
+              onPrev={() => moveMonth(prev)} onNext={() => moveMonth(next)} />
           </div>
 
           <div>
@@ -305,5 +198,116 @@ export default  function StatsPage({
         </div>
       )}
     </div>
+  );
+}
+
+// 한 달치 구매/판매 내역. 달력 띠에서 이웃한 달도 같은 모양으로 그린다.
+function StatsMonth({ year, month, orderMaps }: { year: number; month: number; orderMaps: ReturnType<typeof getCatalogOrderMaps> }) {
+  const from = monthHref(year, month);
+  const monthGroups = groupByGenreCharacterSeries(getPurchasesInMonth(year, month), getSalesInMonth(year, month), orderMaps);
+  const monthTotals = monthGroups.reduce(
+    (acc, g) => ({ purchaseTotal: acc.purchaseTotal + g.purchaseTotal, saleTotal: acc.saleTotal + g.saleTotal }),
+    { purchaseTotal: 0, saleTotal: 0 },
+  );
+  return (
+    <>
+      {monthGroups.length === 0 ? (
+        <p className="py-6 text-center text-sm text-neutral-500">이 달에는 구매/판매 기록이 없습니다.</p>
+      ) : (
+        <>
+          <p className="mb-3 text-sm font-medium">
+            합계: 구매 {won(monthTotals.purchaseTotal)} · 판매{" "}
+            {won(monthTotals.saleTotal)}
+          </p>
+
+          <ul className="mb-4 flex flex-col gap-2">
+            {monthGroups.map((genreGroup) => (
+              <li
+                key={genreGroup.genre}
+                className="flex flex-col gap-1 rounded-md border border-neutral-200 px-4 py-2 text-sm sm:flex-row sm:items-center sm:justify-between dark:border-neutral-800"
+              >
+                <span className="font-medium">{genreGroup.genre}</span>
+                <span className="text-neutral-500">
+                  구매 {won(genreGroup.purchaseTotal)} · 판매{" "}
+                  {won(genreGroup.saleTotal)}
+                </span>
+              </li>
+            ))}
+          </ul>
+
+          <details>
+            <summary className="flex min-h-11 cursor-pointer items-center text-sm underline">자세히 보기</summary>
+            <div className="mt-4 flex flex-col gap-4">
+              {monthGroups.map((genreGroup) => (
+                <div
+                  key={genreGroup.genre}
+                  className="rounded-2xl border border-line bg-surface p-4 shadow-card"
+                >
+                  <h3 className="mb-3 text-lg font-semibold">{genreGroup.genre}</h3>
+
+                  <div className="flex flex-col gap-3">
+                    {genreGroup.subgroups.map((subgroup) => (
+                      <div key={`${subgroup.character}-${subgroup.series ?? ""}`}>
+                        <h4 className="mb-2 text-base font-medium">
+                          {subgroup.character}
+                          {subgroup.series ? ` (${subgroup.series})` : ""}
+                        </h4>
+
+                        {subgroup.purchases.length > 0 && (
+                          <ul className="mb-2 flex flex-col gap-2">
+                            {subgroup.purchases.map((item) => (
+                              <li key={item.id}>
+                                <ItemCardWithDelivery {...item} href={itemHref(item.id, from)}
+                                  className="block rounded-2xl border border-line bg-surface shadow-card border-l-4 border-l-chip-wait-ink p-3" showGenreCharacter={false}  />
+                              </li>
+                            ))}
+                          </ul>
+                        )}
+
+                        {subgroup.sales.length > 0 && (
+                          <ul className="flex flex-col gap-2">
+                            {subgroup.sales.map((sale) => {
+                              const profit = calcSaleProfit({
+                                quantitySold: sale.quantitySold,
+                                saleAmount: Number(sale.saleAmount),
+                                item: {
+                                  price: Number(sale.item.price),
+                                  shippingFee: Number(sale.item.shippingFee),
+                                  quantity: sale.item.quantity,
+                                },
+                              });
+
+                              return (
+                                <li key={sale.id}>
+                                  <Link
+                                    href={itemHref(sale.itemId, from)}
+                                    className="flex flex-col gap-1 rounded-md border border-neutral-200 border-l-4 border-l-sale p-3 hover:opacity-70 sm:flex-row sm:items-center sm:justify-between dark:border-neutral-800 "
+                                  >
+                                    <p className="text-sm">{sale.item.detail}</p>
+                                    <p className="text-sm text-neutral-500">
+                                      {sale.quantitySold}개 · {won(Number(sale.saleAmount))}
+                                      · 손익{" "}
+                                      <span
+                                        className={`font-medium ${profitColor(profit)}`}
+                                      >
+                                        {signedWon(profit)}
+                                      </span>
+                                    </p>
+                                  </Link>
+                                </li>
+                              );
+                            })}
+                          </ul>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              ))}
+            </div>
+          </details>
+        </>
+      )}
+    </>
   );
 }

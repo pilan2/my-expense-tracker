@@ -1016,12 +1016,13 @@ test("통계 월별 내역과 예산 카드도 좌우로 밀어 달을 넘긴다
   await expect(monthly).toHaveAccessibleName(`${label(0)} 내역`);
 
   await page.goto("/budget");
-  const card = page.getByLabel("월별 예산 현황");
-  await swipeOn(card, -150);
+  const strip = page.getByRole("group", { name: /예산 카드$/ });
+  await swipeOn(strip, -150);
   await expect(page.getByLabel("확인할 월")).toHaveValue(param(1));
-  await expect(card).toContainText(`${at(1).getMonth() + 1}월 예산`);
-  await swipeOn(card, 150);
-  await swipeOn(card, 150);
+  await expect(page.getByLabel("월별 예산 현황")).toContainText(`${at(1).getMonth() + 1}월 예산`);
+  // 넘어가는 도중에 다시 밀어도 앞의 넘김을 끝내고 이어서 넘어간다.
+  await swipeOn(strip, 150);
+  await swipeOn(strip, 150);
   await expect(page.getByLabel("확인할 월")).toHaveValue(param(-1));
 });
 
@@ -1178,4 +1179,35 @@ test("앱 확인창: 휴대폰에서는 화면 아래에서 올라오고, 취소
   await page.goto("/items");
   await expect(page.getByText("교체될 품목")).toHaveCount(0);
   await expect(page.getByText("원래 품목").first()).toBeVisible();
+});
+
+test("달 넘기기 띠: 끄는 동안 옆 달이 이어 붙어 손가락을 따라오고, 연월 줄은 그대로, 조금만 끌면 제자리", async ({ page }) => {
+  await importFixture(page);
+  await page.goto("/shipments");
+  const now = new Date();
+  const label = page.getByText(`${now.getFullYear()}년 ${now.getMonth() + 1}월`, { exact: true });
+  const strip = page.getByRole("group", { name: /달력$/ });
+  const panels = strip.locator(":scope > div > div");
+  await expect(panels).toHaveCount(1);
+  const labelBefore = (await label.boundingBox())!;
+  const panelBefore = (await panels.first().boundingBox())!;
+  const box = (await strip.boundingBox())!;
+  const init = { pointerType: "touch", pointerId: 9, isPrimary: true };
+  const x = box.x + box.width / 2, y = box.y + 60;
+  await strip.dispatchEvent("pointerdown", { ...init, clientX: x, clientY: y });
+  await strip.dispatchEvent("pointermove", { ...init, clientX: x - 60, clientY: y });
+  // 이전 달은 지난 미수령 품목이 없어 막혀 있으니, 다음 달만 이어 붙는다.
+  await expect(panels).toHaveCount(2);
+  const [current, next] = [(await panels.nth(0).boundingBox())!, (await panels.nth(1).boundingBox())!];
+  expect(Math.abs(current.x - (panelBefore.x - 60))).toBeLessThan(2);
+  expect(Math.abs(next.x - (current.x + current.width + 16))).toBeLessThan(2);
+  expect(next.x).toBeLessThan(box.x + box.width);
+  const labelDuring = (await label.boundingBox())!;
+  expect(Math.abs(labelDuring.x - labelBefore.x)).toBeLessThan(1);
+  // 천천히 조금만 끌다 놓으면(빠르게 튕긴 게 아니면) 원래 달로 돌아온다.
+  await page.waitForTimeout(400);
+  await strip.dispatchEvent("pointerup", { ...init, clientX: x - 60, clientY: y });
+  await expect(panels).toHaveCount(1);
+  await expect(label).toBeVisible();
+  await expect.poll(async () => Math.abs((await panels.first().boundingBox())!.x - panelBefore.x)).toBeLessThan(1);
 });

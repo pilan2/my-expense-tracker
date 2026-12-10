@@ -15,7 +15,7 @@ import { buttonClass, inputClass, linkClass } from "@/components/ui";
 import { ManwonInput } from "@/components/manwon-input";
 import { shiftMonth } from "@/lib/calendar";
 import { monthParamString } from "@/lib/month";
-import { useHorizontalSwipe } from "@/lib/use-horizontal-swipe";
+import { MonthCarousel } from "@/components/month-carousel";
 
 const input = `${inputClass} w-full`;
 const button = buttonClass();
@@ -29,28 +29,24 @@ export default function BudgetPage({ searchParams }: { searchParams: { month?: s
   const sell = holdingSummary(getItems()).sell;
   const override = data.monthlyBudget.find(row => row.id === month);
   const rule = data.budgetRule.filter(row => row.id <= month).sort((a, b) => b.id.localeCompare(a.id))[0];
-  const [slideFrom, setSlideFrom] = useState<"prev" | "next" | null>(null);
   // 월을 바꿔도 화면을 다시 열지 않아 스크롤이 튀지 않게 한다.
   function showMonth(next: string) {
     setMonthParam(next);
     replaceUrlQuietly(`/budget?month=${next}`);
   }
-  function step(direction: "prev" | "next") {
-    const target = shiftMonth(Number(month.slice(0, 4)), Number(month.slice(5)), direction === "prev" ? -1 : 1);
-    setSlideFrom(direction);
-    showMonth(monthParamString(target.year, target.month));
-  }
-  const swipe = useHorizontalSwipe({ onPrev: () => step("prev"), onNext: () => step("next") });
+  const neighbor = (offset: number) => {
+    const target = shiftMonth(Number(month.slice(0, 4)), Number(month.slice(5)), offset);
+    return monthParamString(target.year, target.month);
+  };
+  const card = (key: string) => ({ key, node: <BudgetSummary month={key} link={false} /> });
   return <div className="mx-auto max-w-2xl space-y-6 p-6">
     <BackButton href="/" /><h1 className="text-2xl font-bold">월별 예산</h1>
     <label className="block text-sm">확인할 월<input aria-label="확인할 월" type="month" value={month} onChange={event => {
-      if (isBudgetMonth(event.target.value)) { setSlideFrom(null); showMonth(event.target.value); }
+      if (isBudgetMonth(event.target.value)) showMonth(event.target.value);
     }} className={input} /></label>
-    {/* 예산 카드를 좌우로 밀어도 달을 넘길 수 있다. */}
-    <div {...swipe.handlers} className={`touch-pan-y ${swipe.offset ? "" : "transition-transform duration-150"}`}
-      style={{ transform: swipe.offset ? `translateX(${swipe.offset}px)` : undefined }}>
-      <div key={month} className={slideFrom ? `slide-in-${slideFrom}` : undefined}><BudgetSummary month={month} link={false} /></div>
-    </div>
+    {/* 예산 카드를 좌우로 밀면 이웃한 달 카드가 이어서 들어온다. */}
+    <MonthCarousel label={`${month} 예산 카드`} prev={card(neighbor(-1))} current={card(month)} next={card(neighbor(1))}
+      onPrev={() => showMonth(neighbor(-1))} onNext={() => showMonth(neighbor(1))} />
     {/* 판매 예정은 아직 확정된 돈이 아니라 예산 계산에는 넣지 않고 참고로만 보여준다. */}
     {sell.cost > 0 && <p className="text-sm text-muted">판매 예정 품목 원가 {won(sell.cost)} · 팔리면 돌려받을 수 있는 금액이에요</p>}
     <details className="rounded-2xl border border-line bg-surface p-4 shadow-card" open={summary.amount === null}>
