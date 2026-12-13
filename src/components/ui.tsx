@@ -45,6 +45,9 @@ export function chipClass(kind: ChipKind) {
   return `inline-flex shrink-0 items-center whitespace-nowrap rounded-full px-2.5 py-0.5 text-xs font-bold ${chipVariants[kind]}`;
 }
 
+// 물품 종류 표시(목록의 종류 제목, 카드 안 종류 표시)를 같은 모양으로 맞춘다.
+export const itemTypeChipClass = "inline-flex shrink-0 items-center whitespace-nowrap rounded-full border border-line bg-surface-soft font-semibold";
+
 export function PageHeader({ title, description, action }: { title: ReactNode; description?: ReactNode; action?: ReactNode }) {
   return (
     <div className="mb-6">

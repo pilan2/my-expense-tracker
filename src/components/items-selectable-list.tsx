@@ -11,7 +11,7 @@ import { ItemViewToggle } from "@/components/item-view-toggle";
 import { saveHideSell, saveItemView } from "@/lib/item-view";
 import { ItemCardWithDelivery } from "@/components/item-card-with-delivery";
 import { itemHref } from "@/lib/nav";
-import { buttonClass, inputClass, EmptyState } from "@/components/ui";
+import { buttonClass, inputClass, itemTypeChipClass, EmptyState } from "@/components/ui";
 import { ManwonInput } from "@/components/manwon-input";
 import { compareNameByCatalogOrder } from "@/lib/catalog";
 import Link from "@/lib/local/navigation";
@@ -70,6 +70,18 @@ export function ItemsSelectableList({
     const map = new Map<string, Item[]>();
     for (const item of items) map.set(item.itemType, [...(map.get(item.itemType) ?? []), item]);
     return [...map.entries()].sort((a, b) => compareNameByCatalogOrder(itemTypeOrder, a[0], b[0]));
+  }
+  // 품목이 1개뿐인 종류마다 제목 줄을 달면 스크롤만 길어지므로, 이어지는 1개짜리 종류는 제목 없이 한 덩어리로
+  // 모으고(itemType: null) 카드 안 칩으로 종류를 보여준다. 2개 이상인 종류만 제목을 단다.
+  function typeBlocks(items: Item[]) {
+    const blocks: { itemType: string | null; items: Item[] }[] = [];
+    for (const [itemType, typeItems] of byItemType(items)) {
+      const last = blocks.at(-1);
+      if (typeItems.length > 1) blocks.push({ itemType, items: typeItems });
+      else if (last && last.itemType === null) last.items.push(...typeItems);
+      else blocks.push({ itemType: null, items: [...typeItems] });
+    }
+    return blocks;
   }
 
   const filteredGroups = groups
@@ -285,37 +297,40 @@ export function ItemsSelectableList({
                               <span className="text-sm font-medium text-muted">{subgroup.items.length}</span>
                             </h4>
                           )}
+                          {showGrid ? (
+                            // 사진 보기는 종류마다 줄을 나누면 빈칸이 많이 생겨서, 종류 순서대로 빈칸 없이 이어 채운다.
+                            <ul className="grid grid-cols-3 gap-2 sm:grid-cols-4">
+                              {byItemType(subgroup.items).flatMap(([itemType, typeItems]) => typeItems.map((item) => (
+                                <li key={item.id}><ItemGridCard item={item} href={itemHref(item.id, from)} typeTag={itemType} /></li>
+                              )))}
+                            </ul>
+                          ) : (
                           <div className="flex flex-col gap-4">
-                            {byItemType(subgroup.items).map(([itemType, typeItems]) => (
-                              <div key={itemType}>
-                                <h5 className="mb-2 flex items-center gap-2 text-sm font-semibold">
-                                  <span className="rounded-full border border-line bg-surface-soft px-3 py-0.5">
-                                    {itemType} <span className="font-medium text-muted">{typeItems.length}</span>
-                                  </span>
-                                  <span aria-hidden className="h-px flex-1 bg-line" />
-                                </h5>
-                                {showGrid ? (
-                                  <ul className="grid grid-cols-3 gap-2 sm:grid-cols-4">
-                                    {typeItems.map((item) => (
-                                      <li key={item.id}><ItemGridCard item={item} href={itemHref(item.id, from)} /></li>
-                                    ))}
-                                  </ul>
-                                ) : (
-                                  <ul className="flex flex-col gap-2">
-                                    {typeItems.map((item) => (
-                                      <li key={item.id} className="flex items-start gap-3 rounded-2xl border border-line bg-surface shadow-card p-3">
-                                        {selectMode && (
-                                          <input type="checkbox" name="itemIds" value={item.id} className="mt-1 h-6 w-6" />
-                                        )}
-                                        <ItemCardWithDelivery {...item} href={itemHref(item.id, from)}
-                                          className="flex-1" showGenreCharacter={false} showItemType={false} showSeries={false} showDeliveryAction={!selectMode} />
-                                      </li>
-                                    ))}
-                                  </ul>
+                            {typeBlocks(subgroup.items).map(({ itemType, items: blockItems }) => (
+                              <div key={itemType ?? `single-${blockItems[0].id}`}>
+                                {itemType !== null && (
+                                  <h5 className="mb-2 flex items-center gap-2 text-sm">
+                                    <span className={`${itemTypeChipClass} px-3 py-0.5`}>
+                                      {itemType} <span className="ml-1 font-medium text-muted">{blockItems.length}</span>
+                                    </span>
+                                    <span aria-hidden className="h-px flex-1 bg-line" />
+                                  </h5>
                                 )}
+                                <ul className="flex flex-col gap-2">
+                                  {blockItems.map((item) => (
+                                    <li key={item.id} className="flex items-start gap-3 rounded-2xl border border-line bg-surface shadow-card p-3">
+                                      {selectMode && (
+                                        <input type="checkbox" name="itemIds" value={item.id} className="mt-1 h-6 w-6" />
+                                      )}
+                                      <ItemCardWithDelivery {...item} href={itemHref(item.id, from)} itemTypeTag={itemType === null}
+                                        className="flex-1" showGenreCharacter={false} showItemType={false} showSeries={false} showDeliveryAction={!selectMode} />
+                                    </li>
+                                  ))}
+                                </ul>
                               </div>
                             ))}
                           </div>
+                          )}
                         </div>
                       ))}
                     </div>
