@@ -1298,7 +1298,7 @@ test("품목 탭 판매 예정 빼기: 다른 필터와 함께 쓰고, 주소·�
   await expect(page.getByRole("link").filter({ hasText: "팔 예정 인형" })).toBeVisible();
 });
 
-test("품목 탭은 캐릭터 > 시리즈 > 물품 종류로 묶고(1개짜리 종류는 제목 없이 칩, 사진 보기는 이어 채움), 판매 예정 빼기는 다시 열어도 기억한다", async ({ page }) => {
+test("품목 탭은 캐릭터 > 시리즈 > 물품 종류로 묶고(사진 보기는 종류 제목 없이 이어 채우고 현물 칩은 숨김), 판매 예정 빼기는 다시 열어도 기억한다", async ({ page }) => {
   await importFixture(page, (db) => {
     db.itemType.create({ data: { name: "키링" } });
     db.item.create({ data: { genre: "장르", character: "캐릭터", itemType: "키링", detail: "시리즈 없는 키링", quantity: 1, price: 1000, isPhysical: true } });
@@ -1308,24 +1308,24 @@ test("품목 탭은 캐릭터 > 시리즈 > 물품 종류로 묶고(1개짜리 �
   });
   await page.goto("/items");
   const section = page.getByRole("region", { name: "장르 캐릭터" });
-  // 캐릭터 제목은 하나, 그 아래 시리즈 없는 품목 → 시리즈 제목 → 시리즈 안의 품목 순서.
-  // 품목이 1개뿐인 종류(시리즈 없는 인형·키링, 겨울 키링)는 종류 제목 없이 카드 안 칩으로 종류를 보여준다.
+  // 캐릭터 제목은 하나, 그 아래 시리즈 없는 품목의 물품 종류 → 시리즈 제목 → 시리즈 안의 물품 종류 순서.
   await expect(section.getByRole("heading", { level: 3 })).toHaveText(["캐릭터5"]);
   await expect(section.getByRole("heading", { level: 4 })).toHaveText(["겨울 시리즈3"]);
-  await expect(section.getByRole("heading", { level: 5 })).toHaveText(["인형 2"]);
-  await expect(section.getByRole("link").filter({ hasText: "원래 품목" })).toContainText("인형");
+  await expect(section.getByRole("heading", { level: 5 })).toHaveText(["인형 1", "키링 1", "인형 2", "키링 1"]);
+  await expect(section.getByRole("link").filter({ hasText: "시리즈 없는 키링" })).toContainText("현물");
   await expect(section.getByRole("link").filter({ hasText: "겨울 키링" })).toBeVisible();
-  // 사진 보기는 종류 제목 없이 이어 채우고, 사진 위 칩으로 종류를 보여준다.
+  // 사진 보기는 종류 제목 없이 이어 채우고, 사진 위 칩으로 종류를 보여준다. 기본 상태인 현물 칩은 띄우지 않는다.
   await page.getByRole("button", { name: "사진 그리드 보기" }).click();
   await expect(section.getByRole("heading", { level: 5 })).toHaveCount(0);
   await expect(section.getByRole("link").filter({ hasText: "원래 품목" })).toContainText("인형");
-  await expect(section.getByRole("link").filter({ hasText: "시리즈 없는 키링" })).toBeVisible();
+  await expect(section.getByRole("link").filter({ hasText: "원래 품목" })).toContainText("2030년 10월");
+  await expect(section.getByRole("link").filter({ hasText: "시리즈 없는 키링" })).not.toContainText("현물");
   await page.getByRole("button", { name: "목록 보기" }).click();
 
   await page.getByRole("button", { name: "판매 예정 빼기" }).click();
   await expect(section.getByRole("link").filter({ hasText: "겨울 키링" })).toHaveCount(0);
   await expect(section.getByRole("heading", { level: 4 })).toHaveText(["겨울 시리즈2"]);
-  await expect(section.getByRole("heading", { level: 5 })).toHaveText(["인형 2"]);
+  await expect(section.getByRole("heading", { level: 5 })).toHaveText(["인형 1", "키링 1", "인형 2"]);
   // 다른 탭에 갔다 오거나 새로 열어도 켜진 채로 유지된다.
   await tab(page, "홈").click();
   await tab(page, "품목").click();

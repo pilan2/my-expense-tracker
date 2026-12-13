@@ -3,7 +3,7 @@ import { LocalImage } from "@/components/local-image";
 import { formatShipDDay, formatShipDateLabel, isShipmentOverdue } from "@/lib/dday";
 import { calcProfit } from "@/lib/profit";
 import { won, signedWon } from "@/lib/money";
-import { profitColor, chipClass, itemTypeChipClass } from "@/components/ui";
+import { profitColor, chipClass } from "@/components/ui";
 import { itemStatusChip } from "@/lib/item-status";
 import { holdPlanLabels } from "@/lib/holdings";
 import type { HoldPlan } from "@/lib/local/models";
@@ -39,8 +39,6 @@ type ItemCardProps = {
   showItemType?: boolean;
   /** 시리즈 제목 아래에 놓이는 화면에서는 같은 이유로 숨긴다 */
   showSeries?: boolean;
-  /** 종류 제목 없이 다른 종류와 섞여 놓일 때 카드 안에 종류를 칩으로 보여준다 */
-  itemTypeTag?: boolean;
 };
 
 // 사진이 없는 품목도 목록이 휑하지 않도록, 장르·캐릭터마다 정해진 파스텔 색에 첫 글자를 넣는다.
@@ -94,7 +92,6 @@ export function ItemCardContent({
   showGenreCharacter = true,
   showItemType = true,
   showSeries = true,
-  itemTypeTag = false,
 }: ItemCardProps) {
   const soldQuantity = sales.reduce((sum, s) => sum + s.quantitySold, 0);
   const profit =
@@ -127,8 +124,6 @@ export function ItemCardContent({
         {meta && <p className="text-sm text-muted">{meta}</p>}
         {sourceLabel && <p className="break-words text-sm text-muted">{sourceLabel}</p>}
         <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm">
-          {/* 줄 수를 늘리지 않게 종류 칩은 금액 줄 맨 앞에 둔다. */}
-          {itemTypeTag && <span className={`${itemTypeChipClass} px-2 py-0.5 text-xs`}>{itemType}</span>}
           <span className="whitespace-nowrap font-semibold">{won(Number(price))}{quantity > 1 ? ` × ${quantity}` : ""}</span>
           {Number(shippingFee) > 0 && <span className="text-muted">배송비 {won(Number(shippingFee))}</span>}
           {hasOverseasShipping && <span className={chipClass("fee")}>배송비 미정</span>}

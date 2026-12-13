@@ -16,7 +16,9 @@ type GridItem = {
 // 이름·금액·배송비만 작게 쌓는다.
 // 종류 제목 없이 여러 종류가 이어 붙는 그리드라 종류는 사진 위 칩(typeTag)으로 보여준다.
 export function ItemGridCard({ item, href, typeTag }: { item: GridItem; href: string; typeTag?: string }) {
-  const status = itemStatusChip(item);
+  // 현물은 대부분 품목의 기본 상태라 사진 위에 띄우면 칩만 많아진다. 발송일·배송중처럼 눈여겨볼 상태만 남긴다.
+  const chip = itemStatusChip(item);
+  const status = chip?.kind === "have" ? null : chip;
   const shippingFee = Number(item.shippingFee);
   return (
     <Link href={href} className="flex h-full flex-col overflow-hidden rounded-xl border border-line bg-surface shadow-card hover:opacity-80">
