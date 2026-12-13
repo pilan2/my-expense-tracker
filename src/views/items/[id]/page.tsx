@@ -135,7 +135,7 @@ export default  function ItemDetailPage({
       {item.imageUrl ? (
         <LocalImage src={item.imageUrl} alt="" className="mb-5 max-h-96 w-full rounded-3xl bg-surface-soft object-contain" />
       ) : (
-        <ItemThumb name={item.detail} seed={item.detail} className="mb-5 aspect-[5/3] w-full rounded-3xl text-6xl" />
+        <ItemThumb seed={item.detail} className="mb-5 aspect-[5/3] w-full rounded-3xl text-6xl" />
       )}
       <p className="flex flex-wrap gap-x-1 text-sm text-muted">
         <span>{item.genre === item.character ? item.genre : `${item.genre} · ${item.character}`}</span>

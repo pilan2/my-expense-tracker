@@ -23,7 +23,7 @@ export function ItemGridCard({ item, href, typeTag }: { item: GridItem; href: st
   return (
     <Link href={href} className="flex h-full flex-col overflow-hidden rounded-xl border border-line bg-surface shadow-card hover:opacity-80">
       <span className="relative block">
-        <ItemThumb imageUrl={item.imageUrl} name={item.detail} seed={item.detail} className="aspect-square w-full text-2xl" />
+        <ItemThumb imageUrl={item.imageUrl} seed={item.detail} className="aspect-square w-full text-2xl" />
         {status && <span className={`absolute top-1.5 left-1.5 max-w-[calc(100%-0.75rem)] overflow-hidden text-ellipsis px-1.5! text-[11px]! ${chipClass(status.kind)}`}>{status.label}</span>}
         {typeTag && <span className={`absolute bottom-1.5 left-1.5 max-w-[calc(100%-0.75rem)] overflow-hidden text-ellipsis bg-surface/90 px-1.5 py-0.5 text-[11px] ${itemTypeChipClass}`}>{typeTag}</span>}
       </span>

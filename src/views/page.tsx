@@ -94,7 +94,7 @@ export default function Home() {
               return (
                 <li key={item.id} className="w-36 shrink-0">
                   <Link href={itemHref(item.id, "/")} className="flex h-full flex-col gap-2 rounded-2xl border border-line bg-surface p-2.5 shadow-card hover:opacity-80">
-                    <ItemThumb imageUrl={item.imageUrl} name={item.detail} seed={item.detail} className="aspect-[4/3] w-full rounded-xl text-2xl" />
+                    <ItemThumb imageUrl={item.imageUrl} seed={item.detail} className="aspect-[4/3] w-full rounded-xl text-2xl" />
                     {status && <span className={`self-start ${chipClass(status.kind)}`}>{status.label}</span>}
                     <span className="line-clamp-2 text-sm font-semibold leading-snug">{item.detail}</span>
                   </Link>
@@ -114,7 +114,7 @@ export default function Home() {
             {recentPurchases.map((item) => (
               <li key={item.id}>
                 <Link href={itemHref(item.id, "/")} className="flex flex-col gap-1 hover:opacity-80">
-                  <ItemThumb imageUrl={item.imageUrl} name={item.detail} seed={item.detail} className="aspect-square w-full rounded-xl text-xl" />
+                  <ItemThumb imageUrl={item.imageUrl} seed={item.detail} className="aspect-square w-full rounded-xl text-xl" />
                   <span className="truncate text-xs font-medium">{item.detail}</span>
                 </Link>
               </li>

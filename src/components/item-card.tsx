@@ -41,7 +41,7 @@ type ItemCardProps = {
   showSeries?: boolean;
 };
 
-// 사진이 없는 품목도 목록이 휑하지 않도록, 장르·캐릭터마다 정해진 파스텔 색에 첫 글자를 넣는다.
+// 사진이 없는 품목도 목록이 휑하지 않도록, 장르·캐릭터마다 정해진 파스텔 색에 하트를 넣는다.
 const thumbTints = [
   "bg-accent-soft text-accent-ink",
   "bg-chip-wait-bg text-chip-wait-ink",
@@ -56,16 +56,14 @@ function tintFor(seed: string) {
   return thumbTints[hash % thumbTints.length];
 }
 
-// "12월 굿즈"처럼 숫자로 시작하는 이름은 숫자 대신 첫 글자(한글·영문)를 쓴다.
-function thumbLetter(name: string) {
-  return name.match(/[\p{L}]/u)?.[0] ?? name.trim().slice(0, 1);
-}
+// 기기에 따라 ♥가 빨간 이모지로 그려지지 않게 글자 모양 선택자(U+FE0E)를 붙여 글자색을 따르게 한다.
+const thumbHeart = "\u2665\uFE0E";
 
-export function ItemThumb({ imageUrl, name, seed, className }: { imageUrl?: string | null; name: string; seed: string; className: string }) {
+export function ItemThumb({ imageUrl, seed, className }: { imageUrl?: string | null; seed: string; className: string }) {
   if (imageUrl) return <LocalImage src={imageUrl} alt="" className={`${className} object-cover`} />;
   return (
-    <span aria-hidden="true" className={`${className} flex items-center justify-center font-bold ${tintFor(seed)}`}>
-      {thumbLetter(name)}
+    <span aria-hidden="true" className={`${className} flex items-center justify-center ${tintFor(seed)}`}>
+      {thumbHeart}
     </span>
   );
 }
@@ -115,7 +113,7 @@ export function ItemCardContent({
 
   return (
     <div className="flex items-start gap-3">
-      <ItemThumb imageUrl={imageUrl} name={detail} seed={detail} className="h-14 w-14 shrink-0 rounded-xl text-lg" />
+      <ItemThumb imageUrl={imageUrl} seed={detail} className="h-14 w-14 shrink-0 rounded-xl text-lg" />
       <div className="flex min-w-0 flex-1 flex-col gap-0.5">
         <div className="flex items-start justify-between gap-2">
           <p className="break-words font-semibold leading-snug">{detail}</p>
