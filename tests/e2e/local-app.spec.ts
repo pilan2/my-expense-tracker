@@ -1309,13 +1309,14 @@ test("품목 탭은 캐릭터 > 시리즈 > 물품 종류로 묶고, 판매 예�
   const section = page.getByRole("region", { name: "장르 캐릭터" });
   // 캐릭터 제목은 하나, 그 아래 시리즈 없는 품목의 물품 종류 → 시리즈 제목 → 시리즈 안의 물품 종류 순서.
   await expect(section.getByRole("heading", { level: 3 })).toHaveText(["캐릭터4"]);
-  await expect(section.getByRole("heading", { level: 4 })).toHaveText(["겨울 시리즈"]);
-  await expect(section.getByRole("heading", { level: 5 })).toHaveText(["인형", "키링", "인형", "키링"]);
+  await expect(section.getByRole("heading", { level: 4 })).toHaveText(["겨울 시리즈2"]);
+  await expect(section.getByRole("heading", { level: 5 })).toHaveText(["인형 1", "키링 1", "인형 1", "키링 1"]);
   await expect(section.getByRole("link").filter({ hasText: "겨울 키링" })).toBeVisible();
 
   await page.getByRole("button", { name: "판매 예정 빼기" }).click();
   await expect(section.getByRole("link").filter({ hasText: "겨울 키링" })).toHaveCount(0);
-  await expect(section.getByRole("heading", { level: 5 })).toHaveText(["인형", "키링", "인형"]);
+  await expect(section.getByRole("heading", { level: 4 })).toHaveText(["겨울 시리즈1"]);
+  await expect(section.getByRole("heading", { level: 5 })).toHaveText(["인형 1", "키링 1", "인형 1"]);
   // 다른 탭에 갔다 오거나 새로 열어도 켜진 채로 유지된다.
   await tab(page, "홈").click();
   await tab(page, "품목").click();
@@ -1327,4 +1328,26 @@ test("품목 탭은 캐릭터 > 시리즈 > 물품 종류로 묶고, 판매 예�
   await page.goto("/items");
   await expect(page.getByRole("button", { name: "판매 예정 빼기" })).toHaveAttribute("aria-pressed", "false");
   await expect(page.getByRole("link").filter({ hasText: "겨울 키링" })).toBeVisible();
+});
+
+test("품목 탭: 내려도 지금 보는 캐릭터 제목이 검색 영역 아래에 붙어 있고, 다음 캐릭터가 오면 바뀐다", async ({ page }) => {
+  await importFixture(page, (db) => {
+    for (let i = 1; i <= 12; i++) db.item.create({ data: { genre: "장르", character: "다른", itemType: "인형", detail: `다른 품목 ${i}`, quantity: 1, price: 1000, isPhysical: true } });
+    // 뒤 섹션도 길어야 그 제목이 붙을 만큼 내릴 수 있다.
+    for (let i = 1; i <= 12; i++) db.item.create({ data: { genre: "장르", character: "캐릭터", itemType: "인형", detail: `내 품목 ${i}`, quantity: 1, price: 1000, isPhysical: true } });
+  });
+  await page.goto("/items");
+  const header = page.getByRole("group", { name: "상태 필터" }).locator("..");
+  const other = page.getByRole("region", { name: "장르 다른" }).getByRole("heading", { level: 3 });
+  const mine = page.getByRole("region", { name: "장르 캐릭터" }).getByRole("heading", { level: 3 });
+  const headerBottom = async () => (await header.boundingBox())!.y + (await header.boundingBox())!.height;
+  const top = async (heading: Locator) => (await heading.boundingBox())!.y;
+  await expect(page.getByRole("link").filter({ hasText: "다른 품목 12" })).toBeVisible();
+  // 다른 캐릭터 섹션 중간까지 내리면 그 제목이 검색 영역 바로 아래에 남아 있다.
+  await page.getByRole("link").filter({ hasText: "다른 품목 8" }).evaluate((el) => window.scrollTo(0, el.getBoundingClientRect().top + window.scrollY - 300));
+  await expect.poll(async () => Math.abs((await top(other)) - (await headerBottom()))).toBeLessThan(12);
+  // 다음 캐릭터 섹션으로 넘어가면 그 제목이 같은 자리에 붙고, 앞 캐릭터 제목은 밀려 올라간다.
+  await page.getByRole("link").filter({ hasText: "내 품목 6" }).evaluate((el) => window.scrollTo(0, el.getBoundingClientRect().top + window.scrollY - 300));
+  await expect.poll(async () => Math.abs((await top(mine)) - (await headerBottom()))).toBeLessThan(12);
+  expect(await top(other)).toBeLessThan(await headerBottom());
 });

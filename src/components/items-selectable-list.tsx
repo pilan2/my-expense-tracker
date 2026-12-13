@@ -1,7 +1,7 @@
 "use client";
 
 import type { HoldPlan } from "@/lib/local/models";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { LocalForm } from "@/components/local-form";
 import { assignShippingFee } from "@/lib/actions/shipping";
 import { bulkSetHoldPlan } from "@/lib/actions/items";
@@ -41,6 +41,17 @@ export function ItemsSelectableList({
   const from = itemFilterHref(filter);
   // 선택 모드에서는 체크박스가 필요해 목록 보기로만 보여준다.
   const showGrid = view === "grid" && !selectMode;
+  // 캐릭터 제목을 검색 영역 바로 아래에 붙이려면 그 높이가 필요하다. 휴대폰 글꼴 크기 설정에 따라
+  // 달라지므로 고정값 대신 실제 높이를 따라간다.
+  const stickyRef = useRef<HTMLDivElement>(null);
+  const [stickyHeight, setStickyHeight] = useState(0);
+  useEffect(() => {
+    const element = stickyRef.current;
+    if (!element) return;
+    const observer = new ResizeObserver(() => setStickyHeight(element.offsetHeight));
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, []);
 
   // 입력할 때마다 화면을 다시 열면 검색창 포커스가 사라지므로, 주소만 조용히 바꿔서
   // 상세에서 돌아왔을 때와 새로고침 때 같은 검색 결과를 다시 보여준다.
@@ -85,7 +96,7 @@ export function ItemsSelectableList({
   return (
     <>
       {/* 긴 목록을 내려도 검색과 상태 칩은 화면 위에 남아 바로 바꿀 수 있게 한다. */}
-      <div className="sticky top-0 z-20 -mx-6 mb-3 flex flex-col gap-2 border-b border-line bg-background/95 px-6 pt-2 pb-2 backdrop-blur">
+      <div ref={stickyRef} className="sticky top-0 z-20 -mx-6 mb-3 flex flex-col gap-2 border-b border-line bg-background/95 px-6 pt-2 pb-2 backdrop-blur">
         <div className="flex gap-2">
         <input
           type="search"
@@ -255,23 +266,34 @@ export function ItemsSelectableList({
                 {characters.map(({ character: name, subgroups }) => (
                   <section key={name} aria-label={`${genreGroup.genre} ${name}`}>
                     {/* "기타" 장르는 캐릭터도 항상 "기타"라, 장르 제목과 중복되는 캐릭터 제목은 생략한다. */}
+                    {/* 길게 내려도 지금 보는 캐릭터를 알 수 있게 검색 영역 아래에 붙여 두고, 섹션이 끝나면 다음 캐릭터로 바뀐다. */}
                     {!(genreGroup.genre === "기타" && name === "기타") && (
-                      <h3 className="mb-3 flex items-baseline gap-2 rounded-xl bg-accent-soft px-3 py-2 text-base font-bold text-accent-ink">
-                        {name}
-                        <span className="text-sm font-medium text-muted">{subgroups.reduce((n, sg) => n + sg.items.length, 0)}</span>
-                      </h3>
+                      <div className="sticky z-10 -mx-6 mb-3 bg-background/95 px-6 py-1.5 backdrop-blur" style={{ top: stickyHeight }}>
+                        <h3 className="flex items-baseline gap-2 rounded-xl bg-accent-soft px-3 py-2 text-lg font-bold text-accent-ink">
+                          {name}
+                          <span className="text-sm font-medium text-muted">{subgroups.reduce((n, sg) => n + sg.items.length, 0)}</span>
+                        </h3>
+                      </div>
                     )}
                     {/* 시리즈 없는 품목은 물품 종류별로 먼저, 시리즈가 있으면 시리즈 > 물품 종류로 묶는다. */}
                     <div className="flex flex-col gap-6">
                       {subgroups.map((subgroup) => (
                         <div key={subgroup.series ?? ""}>
                           {subgroup.series && (
-                            <h4 className="mb-2 border-l-4 border-accent/60 pl-2 text-base font-bold">{subgroup.series}</h4>
+                            <h4 className="mb-3 flex items-baseline gap-2 border-l-4 border-accent pl-2.5 text-lg font-bold">
+                              {subgroup.series}
+                              <span className="text-sm font-medium text-muted">{subgroup.items.length}</span>
+                            </h4>
                           )}
                           <div className="flex flex-col gap-4">
                             {byItemType(subgroup.items).map(([itemType, typeItems]) => (
                               <div key={itemType}>
-                                <h5 className="mb-2 text-sm font-semibold text-muted">{itemType}</h5>
+                                <h5 className="mb-2 flex items-center gap-2 text-sm font-semibold">
+                                  <span className="rounded-full border border-line bg-surface-soft px-3 py-0.5">
+                                    {itemType} <span className="font-medium text-muted">{typeItems.length}</span>
+                                  </span>
+                                  <span aria-hidden className="h-px flex-1 bg-line" />
+                                </h5>
                                 {showGrid ? (
                                   <ul className="grid grid-cols-3 gap-2 sm:grid-cols-4">
                                     {typeItems.map((item) => (
