@@ -6,28 +6,32 @@ import { won } from "@/lib/money";
 import { chipClass } from "@/components/ui";
 
 type GridItem = {
-  id: string; detail: string; series: string | null; itemType: string; imageUrl?: string | null;
+  id: string; detail: string; imageUrl?: string | null;
   price: number | string | { toString(): string }; quantity: number; remainingQuantity: number;
+  shippingFee: number | string | { toString(): string }; hasOverseasShipping: boolean;
   isPhysical: boolean; expectedShipDate: Date | null; shipDateApprox: boolean; holdPlan?: HoldPlan | null;
 };
 
-// 사진 그리드 한 칸. 같은 물품 묶음이면 badge로 구매 건수를 보여준다.
-export function ItemGridCard({ item, href, badge, total }: { item: GridItem; href: string; badge?: string; total?: number }) {
+// 사진 그리드 한 칸. 한 줄에 세 칸이 들어가 폭이 좁으므로, 시리즈·물품 종류는 섹션 제목에 맡기고
+// 이름·금액·배송비만 작게 쌓는다.
+export function ItemGridCard({ item, href }: { item: GridItem; href: string }) {
   const status = itemStatusChip(item);
+  const shippingFee = Number(item.shippingFee);
   return (
-    <Link href={href} className="flex h-full flex-col overflow-hidden rounded-2xl border border-line bg-surface shadow-card hover:opacity-80">
+    <Link href={href} className="flex h-full flex-col overflow-hidden rounded-xl border border-line bg-surface shadow-card hover:opacity-80">
       <span className="relative block">
-        <ItemThumb imageUrl={item.imageUrl} name={item.detail} seed={item.detail} className="aspect-square w-full text-3xl" />
-        {status && <span className={`absolute top-2 left-2 ${chipClass(status.kind)}`}>{status.label}</span>}
-        {badge && <span className="absolute top-2 right-2 rounded-full bg-surface/90 px-2 py-0.5 text-xs font-bold">{badge}</span>}
+        <ItemThumb imageUrl={item.imageUrl} name={item.detail} seed={item.detail} className="aspect-square w-full text-2xl" />
+        {status && <span className={`absolute top-1.5 left-1.5 max-w-[calc(100%-0.75rem)] overflow-hidden text-ellipsis px-1.5! text-[11px]! ${chipClass(status.kind)}`}>{status.label}</span>}
       </span>
-      <span className="flex flex-col gap-0.5 px-3 pt-2 pb-3">
-        <span className="truncate text-sm font-semibold">{item.detail}</span>
-        <span className="truncate text-xs text-muted">{[item.series, item.itemType].filter(Boolean).join(" · ")}</span>
-        <span className="mt-0.5 flex items-center justify-between gap-1">
-          <span className="text-sm font-semibold">{won(total ?? Number(item.price) * item.quantity)}</span>
-          {item.holdPlan && item.remainingQuantity > 0 && <HoldPlanTag plan={item.holdPlan} />}
-        </span>
+      <span className="flex flex-col gap-0.5 px-2 pt-1.5 pb-2">
+        <span className="truncate text-xs font-semibold">{item.detail}</span>
+        <span className="truncate text-xs font-semibold">{won(Number(item.price) * item.quantity)}</span>
+        {item.hasOverseasShipping ? (
+          <span className={`self-start px-1.5! text-[11px]! ${chipClass("fee")}`}>배송비 미정</span>
+        ) : shippingFee > 0 ? (
+          <span className="truncate text-[11px] text-muted">배송비 {won(shippingFee)}</span>
+        ) : null}
+        {item.holdPlan && item.remainingQuantity > 0 && <span className="mt-0.5 self-start"><HoldPlanTag plan={item.holdPlan} /></span>}
       </span>
     </Link>
   );

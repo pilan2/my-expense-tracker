@@ -273,7 +273,7 @@ export function ItemsSelectableList({
                               <div key={itemType}>
                                 <h5 className="mb-2 text-sm font-semibold text-muted">{itemType}</h5>
                                 {showGrid ? (
-                                  <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+                                  <ul className="grid grid-cols-3 gap-2 sm:grid-cols-4">
                                     {typeItems.map((item) => (
                                       <li key={item.id}><ItemGridCard item={item} href={itemHref(item.id, from)} /></li>
                                     ))}

@@ -637,19 +637,28 @@ test("판매 기록 수정: 수량·금액·날짜를 고치고 잔여 수량과
   await expect(page.getByText(/손익 \+6,000원/).first()).toBeVisible();
 });
 
-test("품목 사진 그리드: 보기 전환, 상태 칩, 상세에서 돌아와도 그리드 유지, 선택 모드는 목록", async ({ page }) => {
-  await importFixture(page);
+test("품목 사진 그리드: 보기 전환, 상태 칩, 배송비, 한 줄에 세 칸, 상세에서 돌아와도 그리드 유지, 선택 모드는 목록", async ({ page }) => {
+  await importFixture(page, db => {
+    for (const [detail, shippingFee] of [["배송비 품목", 3000], ["무료배송 품목", 0]] as const) {
+      db.item.create({ data: { genre: "장르", character: "캐릭터", itemType: "인형", detail, quantity: 1, price: 5000, shippingFee, purchasedAt: new Date() } });
+    }
+  });
   await page.goto("/items");
   await page.getByRole("button", { name: "사진 그리드 보기" }).click();
   await expect(page).toHaveURL(/\/items\?view=grid$/);
   const card = page.getByRole("link").filter({ hasText: "원래 품목" });
   await expect(card).toContainText("2030년 10월");
   await expect(card).toContainText("30,000원");
+  await expect(card).toContainText("배송비 미정");
+  await expect(page.getByRole("link").filter({ hasText: "배송비 품목" })).toContainText("배송비 3,000원");
+  await expect(page.getByRole("link").filter({ hasText: "무료배송 품목" })).not.toContainText("배송비");
+  const tops = await Promise.all(["원래 품목", "배송비 품목", "무료배송 품목"].map(async name => (await page.getByRole("link").filter({ hasText: name }).boundingBox())!.y));
+  expect(new Set(tops.map(Math.round)).size).toBe(1);
   await card.click();
   await page.getByRole("link", { name: "← 뒤로가기" }).click();
   await expect(page.getByRole("button", { name: "사진 그리드 보기" })).toHaveAttribute("aria-pressed", "true");
   await page.getByRole("button", { name: "묶음 판매", exact: true }).click();
-  await expect(page.locator('input[name="itemIds"]')).toHaveCount(1);
+  await expect(page.locator('input[name="itemIds"]')).toHaveCount(3);
 });
 
 test("품목 탭 장르·캐릭터 필터: 장르만 고르면 전체 캐릭터, 캐릭터로 좁히기, 예전 장르 주소 호환, 다 팔린 품목은 사진 삭제 후 숨김", async ({ page }) => {
