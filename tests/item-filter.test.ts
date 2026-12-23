@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { itemFilterHref, matchesItemFilter, parseItemFilter } from "../src/lib/item-filter";
 
 const base = { genre: "장르", character: "캐릭터", series: null, itemType: "인형", detail: "겨울 키링", maker: "제작자A", organizer: null, memo: "선물용",
-  isPhysical: false, expectedShipDate: new Date("2999-01-01"), shipDateApprox: false, hasOverseasShipping: false, remainingQuantity: 1, holdPlan: null as "sell" | "keep" | null };
+  isPhysical: false, expectedShipDate: new Date("2999-01-01"), shipDateApprox: false, hasOverseasShipping: false, remainingQuantity: 1, holdPlan: null as "sell" | "keep" | "used" | null };
 
 test("품목 검색은 띄어쓰기·대소문자를 무시하고 여러 필드를 찾는다", () => {
   assert.ok(matchesItemFilter(base, "겨울키 링", "all"));
@@ -28,6 +28,7 @@ test("보유 계획 필터: 남아 있는 품목만 판매 예정·소장·미�
   assert.ok(matchesItemFilter({ ...base, holdPlan: "keep" }, "", "keep"));
   assert.ok(matchesItemFilter(base, "", "undecided") && !matchesItemFilter({ ...base, holdPlan: "keep" }, "", "undecided"));
   assert.ok(!matchesItemFilter({ ...base, holdPlan: "keep", remainingQuantity: 0 }, "", "keep"));
+  assert.ok(matchesItemFilter({ ...base, holdPlan: "used" }, "", "used") && !matchesItemFilter({ ...base, holdPlan: "used" }, "", "keep"));
 });
 
 test("주소 변환과 이전 배송비 미정 링크 호환", () => {

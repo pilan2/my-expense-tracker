@@ -9,6 +9,7 @@ import { canHideSell, itemFilterHref, itemStatusFilters, matchesItemFilter, type
 import { ItemGridCard } from "@/components/item-grid-card";
 import { ItemViewToggle } from "@/components/item-view-toggle";
 import { saveHideSell, saveItemView } from "@/lib/item-view";
+import { holdPlanOptions } from "@/lib/holdings";
 import { ItemCardWithDelivery } from "@/components/item-card-with-delivery";
 import { itemHref } from "@/lib/nav";
 import { buttonClass, inputClass, itemTypeChipClass, EmptyState } from "@/components/ui";
@@ -169,9 +170,7 @@ export function ItemsSelectableList({
             <label className="flex flex-1 flex-col gap-1">
               <span className="font-medium">고른 품목의 보유 계획</span>
               <select name="holdPlan" defaultValue="sell" className={inputClass}>
-                <option value="sell">판매 예정</option>
-                <option value="keep">소장</option>
-                <option value="">미정</option>
+                {holdPlanOptions.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
               </select>
             </label>
             <div className="flex gap-2">

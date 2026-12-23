@@ -31,7 +31,7 @@ type ItemCardProps = {
   showGenreCharacter?: boolean;
   /** 같은 물품 묶음 안에서 구매 건을 구분하기 위한 구매처·구매일 */
   sourceLabel?: string;
-  /** 보유 계획(판매 예정·소장). 미정이면 표시하지 않는다 */
+  /** 보유 계획(판매 예정·소장·사용함). 미정이면 표시하지 않는다 */
   holdPlan?: HoldPlan | null;
   /** 같은 물품으로 묶인 구매 건 수(2 이상일 때만 표시) */
   sameProductCount?: number;
@@ -141,9 +141,15 @@ function statusDetail(isPhysical: boolean, date: Date, approx: boolean) {
 }
 
 // 상태 칩(배송 진행)과 헷갈리지 않게 보유 계획은 테두리만 있는 작은 표시로 구분한다.
+// 사용함은 소장과 같은 흐린 색이라 점선 테두리로 한 번 더 구분한다.
+const holdPlanTagClass: Record<HoldPlan, string> = {
+  sell: "border-accent/50 text-accent-ink",
+  keep: "border-line text-muted",
+  used: "border-dashed border-line text-muted",
+};
 export function HoldPlanTag({ plan }: { plan: HoldPlan }) {
   return (
-    <span className={`inline-flex shrink-0 items-center whitespace-nowrap rounded-full border px-2 py-0.5 text-xs font-semibold ${plan === "sell" ? "border-accent/50 text-accent-ink" : "border-line text-muted"}`}>
+    <span className={`inline-flex shrink-0 items-center whitespace-nowrap rounded-full border px-2 py-0.5 text-xs font-semibold ${holdPlanTagClass[plan]}`}>
       {holdPlanLabels[plan]}
     </span>
   );

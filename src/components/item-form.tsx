@@ -15,6 +15,7 @@ import { ShipDateInput } from "@/components/ship-date-input";
 import type { GenreCatalogEntry, ItemTypeCatalogEntry } from "@/lib/catalog";
 import { buttonClass, inputClass, cardClass } from "@/components/ui";
 import { ManwonInput } from "@/components/manwon-input";
+import { holdPlanOptions } from "@/lib/holdings";
 
 export type ItemFormDefaults = {
   genre: string;
@@ -40,11 +41,6 @@ export type ItemFormDefaults = {
 };
 
 
-const holdPlanOptions = [
-  { value: "", label: "미정" },
-  { value: "sell", label: "판매 예정" },
-  { value: "keep", label: "소장" },
-];
 
 const pickerButtonClass = (selected: boolean) =>
   `min-h-9 rounded-full border px-3.5 py-1.5 text-sm ${

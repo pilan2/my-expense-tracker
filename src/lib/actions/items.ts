@@ -12,6 +12,7 @@ import { uploadItemImage } from "@/lib/local/images";
 import { autoAssignShippingGroup } from "@/lib/shipping-group-matching";
 import { planProductLink } from "@/lib/product-groups";
 import { clearPhotoIfSoldOut } from "@/lib/actions/sales";
+import { parseHoldPlan } from "@/lib/holdings";
 import { canMergePurchases, maxSplitQuantity, mergeMemos, splitShippingFee } from "@/lib/item-split";
 
 function parseItemForm(formData: FormData) {
@@ -23,8 +24,7 @@ function parseItemForm(formData: FormData) {
   const series = String(formData.get("series") ?? "").trim();
   const purchaseLink = String(formData.get("purchaseLink") ?? "").trim();
   const memo = String(formData.get("memo") ?? "").trim();
-  const holdPlanRaw = String(formData.get("holdPlan") ?? "");
-  const holdPlan = holdPlanRaw === "sell" || holdPlanRaw === "keep" ? holdPlanRaw : null;
+  const holdPlan = parseHoldPlan(formData.get("holdPlan"));
 
   if (!isPhysical && !expectedShipDateRaw && !expectedShipMonthRaw) {
     throw new Error("현물로 보유 중이 아니면 예상 발송일을 입력해야 합니다.");
@@ -231,10 +231,6 @@ export const removeSoldOutPhotos = localAction(async function removeSoldOutPhoto
     }
   }
 });
-
-function parseHoldPlan(value: FormDataEntryValue | null) {
-  return value === "sell" || value === "keep" ? value : null;
-}
 
 // 상세 화면에서 보유 계획만 바로 바꾼다.
 export const setHoldPlan = localAction(async function setHoldPlan(id: string, formData: FormData) {

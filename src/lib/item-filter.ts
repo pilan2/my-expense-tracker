@@ -1,4 +1,5 @@
 import { isShipmentOverdue } from "@/lib/dday";
+import type { HoldPlan } from "@/lib/local/models";
 
 export const itemStatusFilters = [
   { id: "all", label: "전체" },
@@ -9,6 +10,7 @@ export const itemStatusFilters = [
   { id: "shipping-fee", label: "배송비 미정" },
   { id: "sell", label: "판매 예정" },
   { id: "keep", label: "소장" },
+  { id: "used", label: "사용함" },
   { id: "undecided", label: "계획 미정" },
 ] as const;
 export type ItemStatusFilter = (typeof itemStatusFilters)[number]["id"];
@@ -17,7 +19,7 @@ type Filterable = {
   genre: string; character: string; series: string | null; itemType: string; detail: string;
   maker: string | null; organizer: string | null; memo: string | null;
   isPhysical: boolean; expectedShipDate: Date | null; shipDateApprox: boolean;
-  hasOverseasShipping: boolean; remainingQuantity: number; holdPlan: "sell" | "keep" | null;
+  hasOverseasShipping: boolean; remainingQuantity: number; holdPlan: HoldPlan | null;
 };
 
 export type ItemView = "list" | "grid";
@@ -26,7 +28,7 @@ export type ItemView = "list" | "grid";
 export type ItemNarrowing = { genre?: string | null; character?: string | null; hideSell?: boolean };
 export type ItemFilter = ItemNarrowing & { q: string; status: ItemStatusFilter; view?: ItemView };
 
-const holdPlanStatuses: ItemStatusFilter[] = ["sell", "keep", "undecided"];
+const holdPlanStatuses: ItemStatusFilter[] = ["sell", "keep", "used", "undecided"];
 // 보유 계획으로 고른 상태에서는 "판매 예정 빼기"가 뜻이 없으므로 무시한다.
 export const canHideSell = (status: ItemStatusFilter) => !holdPlanStatuses.includes(status);
 
@@ -82,6 +84,7 @@ export function matchesItemFilter(item: Filterable, q: string, status: ItemStatu
     // 보유 계획은 아직 남아 있는 품목에만 의미가 있다.
     case "sell": return !sold && item.holdPlan === "sell";
     case "keep": return !sold && item.holdPlan === "keep";
+    case "used": return !sold && item.holdPlan === "used";
     case "undecided": return !sold && item.holdPlan === null;
     // 다 팔린 품목은 "판매 완료"에서만 보여 지금 가진 물건을 보기 쉽게 한다.
     default: return !sold;

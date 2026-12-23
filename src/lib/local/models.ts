@@ -9,8 +9,9 @@ export type Item = {
   holdPlan: HoldPlan | null;
   createdAt: Date; updatedAt: Date;
 };
-// 아직 안 판 품목을 곧 팔 것(판매 예정)과 계속 가질 것(소장)으로 나눈다. null은 미정.
-export type HoldPlan = "sell" | "keep";
+// 아직 안 판 품목을 곧 팔 것(판매 예정), 계속 가질 것(소장), 써서 되팔 수 없는 것(사용함)으로 나눈다. null은 미정.
+export type HoldPlan = "sell" | "keep" | "used";
+export const holdPlanValues: readonly HoldPlan[] = ["sell", "keep", "used"];
 export type Sale = { id: string; itemId: string; quantitySold: number; saleAmount: number; saleDate: Date | null; createdAt: Date };
 export type Named = { id: string; name: string; createdAt: Date };
 export type Genre = Named & { order: number };
@@ -96,7 +97,7 @@ export function normalizeRow<K extends Table>(table: K, input: unknown): Models[
       value = number;
       if (!Number.isFinite(number) || number < 0 || number > Number.MAX_SAFE_INTEGER / 100 || (base !== "money" && !Number.isInteger(number)) || (base === "positive" && number < 1)) throw new Error(`${table}.${key}: 금액 또는 수량이 올바르지 않습니다.`);
     } else if (kind === "holdPlan?") {
-      if (value !== "sell" && value !== "keep") throw new Error(`${table}.${key}: 보유 계획이 올바르지 않습니다.`);
+      if (!holdPlanValues.includes(value as HoldPlan)) throw new Error(`${table}.${key}: 보유 계획이 올바르지 않습니다.`);
     } else if (kind === "boolean") {
       if (typeof value !== "boolean") throw new Error(`${table}.${key}: 체크 값이 올바르지 않습니다.`);
     } else if (kind === "wishStatus") {

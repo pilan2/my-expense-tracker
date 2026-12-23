@@ -6,13 +6,9 @@ import { NumberInput } from "@/components/number-input";
 import { splitItem } from "@/lib/actions/items";
 import { maxSplitQuantity } from "@/lib/item-split";
 import type { HoldPlan } from "@/lib/local/models";
+import { holdPlanOptions } from "@/lib/holdings";
 import { buttonClass, inputClass } from "@/components/ui";
 
-const planOptions = [
-  { value: "", label: "미정" },
-  { value: "sell", label: "판매 예정" },
-  { value: "keep", label: "소장" },
-];
 
 export function SplitItemForm({ itemId, remaining, holdPlan }: { itemId: string; remaining: number; holdPlan: HoldPlan | null }) {
   const detailsRef = useRef<HTMLDetailsElement>(null);
@@ -35,7 +31,7 @@ export function SplitItemForm({ itemId, remaining, holdPlan }: { itemId: string;
         <div className="flex flex-col gap-1 text-sm">
           <span className="font-medium">떼어낸 몫의 보유 계획</span>
           <div role="group" aria-label="떼어낸 몫의 보유 계획" className="flex flex-wrap gap-2">
-            {planOptions.map((option) => (
+            {holdPlanOptions.map((option) => (
               <button key={option.value} type="button" aria-pressed={plan === option.value} onClick={() => setPlan(option.value)}
                 className={`min-h-9 rounded-full border px-3.5 text-sm ${plan === option.value ? "border-accent bg-accent font-semibold text-on-accent" : "border-line bg-surface"}`}>
                 {option.label}

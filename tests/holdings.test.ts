@@ -4,7 +4,7 @@ import { holdingSummary, remainingCost } from "../src/lib/holdings";
 
 const base = { price: 10000, shippingFee: 3000, quantity: 3, remainingQuantity: 3, holdPlan: null };
 
-test("보유 중인 품목은 남은 수량의 원가만 판매 예정·소장·미정으로 나눈다", () => {
+test("보유 중인 품목은 남은 수량의 원가만 판매 예정·소장·미정·사용함으로 나눈다", () => {
   assert.equal(remainingCost({ ...base, remainingQuantity: 2 }), 22000);
   const summary = holdingSummary([
     { ...base, holdPlan: "sell", remainingQuantity: 2 },
@@ -12,10 +12,13 @@ test("보유 중인 품목은 남은 수량의 원가만 판매 예정·소장·
     { ...base, holdPlan: "keep" },
     { ...base },
     { ...base, holdPlan: "keep", remainingQuantity: 0 },
+    { ...base, holdPlan: "used", remainingQuantity: 1 },
   ]);
   assert.deepEqual(summary.sell, { cost: 55000, count: 2 });
   assert.deepEqual(summary.keep, { cost: 33000, count: 1 });
   assert.deepEqual(summary.undecided, { cost: 33000, count: 1 });
+  // 사용함은 이미 써 버린 물건이라 따로 세고 총액에는 넣지 않는다.
+  assert.deepEqual(summary.used, { cost: 11000, count: 1 });
   assert.equal(summary.total, 121000);
 });
 

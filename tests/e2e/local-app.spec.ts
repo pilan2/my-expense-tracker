@@ -845,7 +845,7 @@ test("사진 그리드에서 품목을 보고 뒤로 오면 누르기 전 위치
   expect(Math.abs(after - before)).toBeLessThan(4);
 });
 
-test("보유 계획: 판매 예정 입력, 상세에서 바로 변경, 목록에서 한꺼번에 지정, 홈 요약", async ({ page }) => {
+test("보유 계획: 판매 예정 입력, 상세에서 바로 변경, 목록에서 한꺼번에 지정, 홈 요약, 사용함은 총액 제외", async ({ page }) => {
   await importFixture(page);
   await page.goto("/items/new");
   await page.getByRole("button", { name: "장르", exact: true }).click();
@@ -884,6 +884,21 @@ test("보유 계획: 판매 예정 입력, 상세에서 바로 변경, 목록에
   await expect(page.getByRole("group", { name: "보유 계획" }).getByRole("button", { name: "미정" })).toHaveAttribute("aria-pressed", "true");
   await page.goto("/");
   await expect(page.getByRole("region", { name: "보유 중인 품목" })).toContainText("미정 1개");
+
+  // 써서 되팔 수 없는 품목은 사용함으로 두고, 보유 총액에서는 빼고 따로 보여준다.
+  await page.goto("/items/item-1");
+  await page.getByRole("group", { name: "보유 계획" }).getByRole("button", { name: "사용함" }).click();
+  await expect(page.getByRole("group", { name: "보유 계획" }).getByRole("button", { name: "사용함" })).toHaveAttribute("aria-pressed", "true");
+  await page.goto("/items");
+  await expect(page.getByRole("link").filter({ hasText: "원래 품목" })).toContainText("사용함");
+  await page.getByRole("group", { name: "상태 필터" }).getByRole("button", { name: /^사용함 \d/ }).click();
+  await expect(page.getByText("1개 품목")).toBeVisible();
+  await page.goto("/");
+  const held = page.getByRole("region", { name: "보유 중인 품목" });
+  await expect(held).toContainText("보유 중인 품목10,000원");
+  await expect(held).toContainText("사용함 1개 · 총액 제외");
+  await expect(held).toContainText("30,000원");
+  await expect(held).not.toContainText("미정 1개");
 });
 
 test("캐릭터가 많아도 고른 캐릭터로 좁혀지고, 상세에서 돌아와도 유지", async ({ page }) => {
