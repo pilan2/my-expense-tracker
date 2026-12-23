@@ -12,6 +12,7 @@ import { uploadItemImage } from "@/lib/local/images";
 import { autoAssignShippingGroup } from "@/lib/shipping-group-matching";
 import { planProductLink } from "@/lib/product-groups";
 import { clearPhotoIfSoldOut } from "@/lib/actions/sales";
+import { canMergePurchases, maxSplitQuantity, mergeMemos, splitShippingFee } from "@/lib/item-split";
 
 function parseItemForm(formData: FormData) {
   const isPhysical = formData.get("isPhysical") === "on";
@@ -179,6 +180,47 @@ export const unlinkSameProduct = localAction(async function unlinkSameProduct(id
   // 혼자 남은 품목은 비교할 대상이 없으므로 묶음을 푼다.
   const rest = db.item.findMany({ where: { productGroupId: item.productGroupId } });
   if (rest.length === 1) db.item.update({ where: { id: rest[0].id }, data: { productGroupId: null } });
+});
+
+// 한 번에 여러 개 산 물건 중 일부만 보유 계획을 다르게 하고 싶을 때, 남은 수량 일부를 같은 물품의
+// 다른 구매 건으로 떼어낸다. 판매 기록·행사 체크리스트는 원래 품목에 남는다.
+export const splitItem = localAction(async function splitItem(id: string, formData: FormData) {
+  const item = db.item.findUniqueOrThrow({ where: { id }, include: { sales: { select: { quantitySold: true } } } });
+  const max = maxSplitQuantity(calcRemainingQuantity(item.quantity, item.sales));
+  const count = Number(formData.get("splitQuantity"));
+  if (max < 1) throw new Error("남은 수량이 2개 이상일 때만 나눌 수 있습니다.");
+  if (!Number.isInteger(count) || count < 1 || count > max) throw new Error(`따로 뺄 개수는 1~${max}개 사이로 입력해주세요.`);
+  const fee = splitShippingFee(Number(item.shippingFee), item.quantity, count);
+  const productGroupId = item.productGroupId ?? crypto.randomUUID();
+  db.item.update({ where: { id }, data: { quantity: item.quantity - count, shippingFee: fee.kept, productGroupId } });
+  db.item.create({ data: {
+    genre: item.genre, character: item.character, series: item.series, itemType: item.itemType, detail: item.detail,
+    quantity: count, price: item.price, purchasedAt: item.purchasedAt, hasOverseasShipping: item.hasOverseasShipping,
+    shippingFee: fee.moved, maker: item.maker, organizer: item.organizer, isPhysical: item.isPhysical,
+    expectedShipDate: item.expectedShipDate, shipDateApprox: item.shipDateApprox, purchaseLink: item.purchaseLink,
+    memo: item.memo, imageUrl: item.imageUrl, shippingGroupId: item.shippingGroupId, productGroupId,
+    holdPlan: parseHoldPlan(formData.get("holdPlan")),
+  } });
+});
+
+// 나눴던 구매 건을 지금 보는 품목으로 다시 합친다. 보유 계획·배송 상태 등은 지금 보는 품목 것을 따른다.
+export const mergeSplitItem = localAction(async function mergeSplitItem(id: string, otherId: string) {
+  const target = db.item.findUniqueOrThrow({ where: { id } });
+  const source = db.item.findUniqueOrThrow({ where: { id: otherId } });
+  if (!canMergePurchases(target, source)) throw new Error("같은 구매에서 나뉜 구매 건끼리만 합칠 수 있습니다.");
+  // 품목을 지우면 딸린 판매·체크리스트도 지워지므로 먼저 옮긴다.
+  for (const sale of db.sale.findMany({ where: { itemId: source.id } })) db.sale.update({ where: { id: sale.id }, data: { itemId: target.id } });
+  for (const entry of db.eventChecklistItem.findMany({ where: { itemId: source.id } })) db.eventChecklistItem.update({ where: { id: entry.id }, data: { itemId: target.id } });
+  for (const wish of db.wish.findMany({ where: { itemId: source.id } })) db.wish.update({ where: { id: wish.id }, data: { itemId: target.id } });
+  db.item.update({ where: { id }, data: {
+    quantity: target.quantity + source.quantity,
+    shippingFee: Number(target.shippingFee) + Number(source.shippingFee),
+    hasOverseasShipping: target.hasOverseasShipping || source.hasOverseasShipping,
+    memo: mergeMemos(target.memo, source.memo),
+    imageUrl: target.imageUrl ?? source.imageUrl,
+  } });
+  db.item.delete({ where: { id: source.id } });
+  clearPhotoIfSoldOut(id);
 });
 
 // 이전 버전에서 이미 다 팔린 품목에 남아 있던 사진을 한 번에 정리한다. 앱을 열 때 남은 게 있을 때만 실행한다.

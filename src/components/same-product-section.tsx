@@ -1,7 +1,9 @@
 import Link from "@/lib/local/navigation";
 import { LocalForm } from "@/components/local-form";
 import { ConfirmSubmitButton } from "@/components/confirm-submit-button";
-import { linkSameProduct, unlinkSameProduct } from "@/lib/actions/items";
+import { linkSameProduct, mergeSplitItem, unlinkSameProduct } from "@/lib/actions/items";
+import { canMergePurchases } from "@/lib/item-split";
+import { holdPlanLabels } from "@/lib/holdings";
 import { purchaseSourceLabel, purchaseTitle, memoSnippet, summarizeProductGroup } from "@/lib/product-groups";
 import { isShipmentOverdue, formatDate } from "@/lib/dday";
 import type { Item } from "@/lib/local/models";
@@ -22,6 +24,7 @@ export function SameProductSection({ item, purchases, candidates, from }: {
   item: Item; purchases: Purchase[]; candidates: Item[]; from: string;
 }) {
   const summary = purchases.length > 1 ? summarizeProductGroup(purchases) : null;
+  const mergeable = purchases.filter((purchase) => canMergePurchases(item, purchase));
   const linkClass = buttonClass("secondary");
 
   return (
@@ -54,6 +57,7 @@ export function SameProductSection({ item, purchases, candidates, from }: {
                     {purchase.purchasedAt ? formatDate(purchase.purchasedAt) : "구매일 모름"}
                     {purchase.shippingFee > 0 ? ` · 배송비 ${won(purchase.shippingFee)}` : ""} · {statusLabel(purchase)}
                     {purchase.remainingQuantity !== purchase.quantity ? ` · 잔여 ${purchase.remainingQuantity}` : ""}
+                    {purchase.holdPlan && purchase.remainingQuantity > 0 ? ` · ${holdPlanLabels[purchase.holdPlan]}` : ""}
                   </span>
                   {memo && <span className="text-neutral-500">메모: {memo}</span>}
                 </>
@@ -76,6 +80,19 @@ export function SameProductSection({ item, purchases, candidates, from }: {
               );
             })}
           </ul>
+          {mergeable.length > 0 && (
+            // 수량 나누기로 떼어낸 구매 건을 실수로 나눴을 때 되돌릴 수 있게 한다.
+            <div className="mb-3 flex flex-col gap-2">
+              {mergeable.map((purchase) => (
+                <LocalForm key={purchase.id} action={mergeSplitItem.bind(null, item.id, purchase.id)}>
+                  <ConfirmSubmitButton confirmLabel="합치기" className={`w-full ${buttonClass("secondary")}`}
+                    confirmMessage={`${purchaseTitle(purchases.indexOf(purchase) + 1, purchase)}(${purchase.quantity}개)을 이 품목으로 다시 합칠까요? 판매 기록도 함께 옮기고, 보유 계획·배송 상태는 이 품목을 따릅니다.`}>
+                    {purchases.indexOf(purchase) + 1}번째 구매 건과 다시 합치기
+                  </ConfirmSubmitButton>
+                </LocalForm>
+              ))}
+            </div>
+          )}
           <LocalForm action={unlinkSameProduct.bind(null, item.id)}>
             <ConfirmSubmitButton confirmMessage="이 구매 건을 같은 물품 묶음에서 뺄까요? 품목과 판매 기록은 그대로 남습니다." confirmLabel="빼기"
               className={buttonClass("ghost")}>

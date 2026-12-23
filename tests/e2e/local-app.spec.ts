@@ -1360,3 +1360,39 @@ test("품목 탭: 내려도 지금 보는 캐릭터 제목이 검색 영역 아�
   await expect.poll(async () => Math.abs((await top(mine)) - (await headerBottom()))).toBeLessThan(12);
   expect(await top(other)).toBeLessThan(await headerBottom());
 });
+
+test("수량 나누기: 남은 수량 일부를 떼어 보유 계획을 따로 정하고, 다시 합치기", async ({ page }) => {
+  await importFixture(page, (db) => {
+    db.item.create({ data: { id: "sticker", genre: "장르", character: "캐릭터", itemType: "인형", detail: "스티커", quantity: 3, price: 2000, shippingFee: 3000, isPhysical: true, holdPlan: "keep", purchasedAt: new Date("2026-12-01") } });
+  });
+  await page.goto("/items/sticker");
+  const info = page.locator("dl");
+  await expect(info).toContainText("수량3개");
+  await page.getByText("수량 나누기", { exact: true }).click();
+  await page.getByLabel("따로 뺄 개수 (최대 2개)").fill("1");
+  await page.getByRole("group", { name: "떼어낸 몫의 보유 계획" }).getByRole("button", { name: "판매 예정" }).click();
+  await page.getByRole("button", { name: "나누기", exact: true }).click();
+  // 원래 품목은 수량과 배송비가 줄고 보유 계획은 그대로, 떼어낸 몫은 같은 물품 구매 건으로 묶인다.
+  await expect(info).toContainText("수량2개");
+  await expect(info).toContainText("배송비2,000원");
+  await expect(page.getByRole("group", { name: "보유 계획" }).getByRole("button", { name: "소장" })).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByText(/구매 2건 · 총 수량 3/)).toBeVisible();
+  await expect(page.getByRole("link").filter({ hasText: "2번째 구매" })).toContainText("판매 예정");
+
+  await page.goto("/items");
+  const cards = page.getByRole("link").filter({ hasText: "스티커" });
+  await expect(cards).toHaveCount(2);
+  await expect(cards.filter({ hasText: "판매 예정" })).toContainText("2,000원");
+  await expect(cards.filter({ hasText: "판매 예정" })).toContainText("배송비 1,000원");
+  await expect(cards.filter({ hasText: "소장" })).toContainText("2,000원 × 2");
+
+  // 원래 품목에서 다시 합치면 수량·배송비가 돌아오고 떼어낸 구매 건은 사라진다.
+  await cards.filter({ hasText: "소장" }).click();
+  await page.getByRole("button", { name: "2번째 구매 건과 다시 합치기" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "합치기", exact: true }).click();
+  await expect(info).toContainText("수량3개");
+  await expect(info).toContainText("배송비3,000원");
+  await expect(page.getByRole("button", { name: /다시 합치기/ })).toHaveCount(0);
+  await page.goto("/items");
+  await expect(page.getByRole("link").filter({ hasText: "스티커" })).toHaveCount(1);
+});

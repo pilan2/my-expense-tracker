@@ -22,6 +22,7 @@ import { todayString } from "@/lib/budget";
 import { profitColor, buttonClass, inputClass, linkClass, warningColor, cardClass, chipClass } from "@/components/ui";
 import { ItemThumb } from "@/components/item-card";
 import { HoldPlanPicker } from "@/components/hold-plan-picker";
+import { SplitItemForm } from "@/components/split-item-form";
 import { ShippingGroupPicker } from "@/components/shipping-group-picker";
 import { getShippingGroups } from "@/lib/shipping-groups";
 import { itemStatusChip } from "@/lib/item-status";
@@ -179,6 +180,7 @@ export default  function ItemDetailPage({
           <dd className="text-xl font-bold">{won(total)}</dd>
         </div>
       </dl>
+      <SplitItemForm key={`${item.id}-${remaining}`} itemId={item.id} remaining={remaining} holdPlan={item.holdPlan} />
 
       <section className={`mt-5 ${cardClass}`}>
         <div className="mb-2 flex items-center justify-between gap-3">
