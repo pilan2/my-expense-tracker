@@ -61,6 +61,9 @@ export default function Home() {
         </div>
       </section>
 
+
+      <HoldingsSummary />
+
       <section aria-label="전체 누적" className="space-y-3 rounded-2xl bg-surface-soft p-4">
         <h2 className="font-bold">전체 누적</h2>
         <dl className="grid grid-cols-3 gap-2 text-sm">
@@ -69,8 +72,6 @@ export default function Home() {
           <div><dt className="text-muted">손익</dt><dd className={`font-semibold ${profitColor(summary.totalProfit)}`}>{signedWon(summary.totalProfit)}</dd></div>
         </dl>
       </section>
-
-      <HoldingsSummary />
 
       <section>
         <SectionHeader title="발송 예정" action={<Link href="/shipments" className={linkClass}>발송 일정 보기 →</Link>} />

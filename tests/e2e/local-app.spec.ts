@@ -451,14 +451,16 @@ test("홈: 예산 카드, 이번 달 아래 누적 요약, 발송 예정·최근
   await expect(page.getByRole("region", { name: "전체 누적" })).toContainText("30,000원");
   await expect(page.getByRole("link", { name: "발송 일정 보기 →" })).toBeVisible();
   await expect(page.getByRole("link").filter({ hasText: "원래 품목" }).first()).toContainText("2030년 10월");
-  // 확인할 것 칩과 누적의 통계 바로가기는 없앴고, 누적은 이번 달 바로 아래·발송 예정 위에 둔다.
+  // 확인할 것 칩과 누적의 통계 바로가기는 없앴고, 누적은 보유 중인 품목 아래·발송 예정 위에 둔다.
   await expect(page.getByRole("region", { name: "확인할 것" })).toHaveCount(0);
   await expect(page.getByRole("link", { name: "통계 자세히 보기 →" })).toHaveCount(0);
   const top = async (locator: Locator) => (await locator.boundingBox())!.y;
   const thisMonth = await top(page.getByRole("region", { name: "이번 달 금액" }));
+  const holdings = await top(page.getByRole("region", { name: "보유 중인 품목" }));
   const cumulative = await top(page.getByRole("region", { name: "전체 누적" }));
   const upcoming = await top(page.getByRole("heading", { name: "발송 예정" }));
-  expect(thisMonth).toBeLessThan(cumulative);
+  expect(thisMonth).toBeLessThan(holdings);
+  expect(holdings).toBeLessThan(cumulative);
   expect(cumulative).toBeLessThan(upcoming);
   await expect(page.getByRole("region", { name: "이번 달 금액" }).getByRole("link", { name: "통계 보기" })).toBeVisible();
   // 장르별 보기는 홈이 아니라 품목 탭의 장르 필터로 옮겼다.
