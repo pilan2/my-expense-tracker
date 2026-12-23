@@ -19,7 +19,7 @@ export function saveItemView(view: ItemView) {
 
 const HIDE_SELL_KEY = "item-hide-sell";
 
-// "판매 예정 빼기"도 보기 설정처럼 기억해, 품목 탭을 다시 열거나 다른 화면에서 들어와도 유지한다.
+// "판매 예정·사용함 빼기"도 보기 설정처럼 기억해, 품목 탭을 다시 열거나 다른 화면에서 들어와도 유지한다.
 export function readHideSell(): boolean {
   try { return localStorage.getItem(HIDE_SELL_KEY) === "1"; } catch { return false; }
 }

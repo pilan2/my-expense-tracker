@@ -5,7 +5,6 @@ const groups: { title: string; links: { href: string; label: string; description
   {
     title: "기록 보기",
     links: [
-      { href: "/stats", label: "통계", description: "월별 추이와 장르별 비교" },
       { href: "/purchases", label: "구매 내역", description: "구매일 순 전체 목록" },
       { href: "/sales", label: "판매 내역", description: "판매일 순 전체 목록과 손익" },
     ],
@@ -13,6 +12,7 @@ const groups: { title: string; links: { href: string; label: string; description
   {
     title: "관리",
     links: [
+      { href: "/events", label: "행사 체크리스트", description: "행사별 수령·구매할 것 체크" },
       { href: "/budget", label: "월별 예산", description: "이번 달 예산과 남은 금액" },
       { href: "/catalog", label: "장르/캐릭터 관리", description: "선택지 추가·이름 변경·순서" },
       { href: "/shipping-groups", label: "발송 그룹", description: "함께 발송되는 품목 묶음" },

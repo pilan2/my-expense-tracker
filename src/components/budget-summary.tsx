@@ -15,7 +15,7 @@ export function BudgetSummary({ month = currentMonth(), link = true }: { month?:
   const usedPercent = exceeded ? Math.max(101, Math.round((ratio ?? 0) * 100)) : Math.round((ratio ?? 0) * 100);
   return <section aria-label="월별 예산 현황" className="space-y-3 rounded-3xl bg-accent-soft p-5">
     <div className="flex items-center justify-between gap-3">
-      <h2 className="text-sm font-semibold text-accent-ink">{Number(month.slice(5))}월 예산</h2>
+      <h2 className="text-base font-bold text-accent-ink">{Number(month.slice(5))}월 예산</h2>
       {link && <Link href={`/budget?month=${month}`} className={linkClass}>예산 설정 ›</Link>}
     </div>
     {budget.amount === null ? <>

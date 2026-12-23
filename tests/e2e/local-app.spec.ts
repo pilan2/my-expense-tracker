@@ -61,7 +61,9 @@ test("모바일: 전체 백업 복원 후 오프라인 조회·등록·판매·�
   await expect(page.getByText("모두 판매되었습니다.")).toBeVisible();
   await page.reload();
   await expect(page.getByText("모두 판매되었습니다.")).toBeVisible();
-  await tab(page, "행사").click();
+  // 행사는 자주 안 가서 하단 탭 대신 더보기 안에 있다.
+  await tab(page, "더보기").click();
+  await page.getByRole("link").filter({ hasText: "행사 체크리스트" }).click();
   await page.getByRole("link").filter({ hasText: "테스트 행사" }).click();
   await page.getByRole("button", { name: "완료 체크" }).click();
   await page.getByRole("dialog").getByRole("button", { name: "체크만 하기", exact: true }).click();
@@ -73,8 +75,10 @@ test("모바일: 전체 백업 복원 후 오프라인 조회·등록·판매·�
   await expect(page.getByRole("heading", { name: "함께 발송" })).toBeVisible();
   await tab(page, "홈").click();
   await expect(page.getByText("55,000원", { exact: true }).first()).toBeVisible();
-  await page.getByRole("link", { name: "통계 자세히 보기 →" }).click();
+  await tab(page, "통계").click();
   await expect(page.getByRole("heading", { name: "전체 월별 추이" })).toBeVisible();
+  // 통계는 탭 첫 화면이라 뒤로가기가 없다.
+  await expect(page.getByRole("link", { name: "← 뒤로가기" })).toHaveCount(0);
   await tab(page, "더보기").click();
   await page.getByRole("link").filter({ hasText: "백업 및 기기 저장" }).click();
   const downloading = page.waitForEvent("download");
@@ -173,7 +177,8 @@ test("행사만 복구: 모바일 기존 품목·사진 유지, 재선택 시 �
   await page.getByLabel("행사 복구 파일").setInputFiles(input);
   await expect(page.getByText("추가할 행사 0개 · 체크리스트 0개 · 이미 있는 행사 1개")).toBeVisible();
   await expect(page.getByRole("button", { name: "행사만 추가", exact: true })).toBeDisabled();
-  await tab(page, "행사").click();
+  await page.goto("/more");
+  await page.getByRole("link").filter({ hasText: "행사 체크리스트" }).click();
   await expect(page.getByText("복구된 행사", { exact: true })).toBeVisible();
   await expect(page.getByText("테스트 행사", { exact: true })).toBeVisible();
   await page.reload();
@@ -425,26 +430,36 @@ test("하단 탭바: 탭 이동·현재 탭 표시·더보기 메뉴·하위 화
   await tab(page, "발송").click();
   await expect(page.getByRole("heading", { name: "발송 예정" })).toBeVisible();
   await tab(page, "더보기").click();
-  for (const label of ["통계", "구매 내역", "판매 내역", "월별 예산", "장르/캐릭터 관리", "발송 그룹", "백업 및 기기 저장"]) {
+  for (const label of ["행사 체크리스트", "구매 내역", "판매 내역", "월별 예산", "장르/캐릭터 관리", "발송 그룹", "백업 및 기기 저장"]) {
     await expect(page.getByRole("link").filter({ hasText: label })).toBeVisible();
   }
-  await page.getByRole("link").filter({ hasText: "통계" }).click();
+  // 행사는 더보기 안의 하위 화면이라 뒤로가기로 더보기에 돌아간다.
+  await page.getByRole("link").filter({ hasText: "행사 체크리스트" }).click();
   await expect(tab(page, "더보기")).toHaveAttribute("aria-current", "page");
+  await page.getByRole("link", { name: "← 뒤로가기" }).click();
+  await expect(page.getByRole("heading", { name: "더보기" })).toBeVisible();
+  await tab(page, "통계").click();
+  await expect(tab(page, "통계")).toHaveAttribute("aria-current", "page");
   const box = await page.getByRole("navigation", { name: "주 메뉴" }).boundingBox();
   expect(box!.y + box!.height).toBeLessThanOrEqual(page.viewportSize()!.height + 1);
 });
 
-test("홈: 예산 카드, 확인할 것 칩, 발송 예정·최근 구매 사진 카드, 누적 요약", async ({ page }) => {
+test("홈: 예산 카드, 이번 달 아래 누적 요약, 발송 예정·최근 구매 사진 카드", async ({ page }) => {
   await importFixture(page);
   await page.goto("/");
   await expect(page.getByRole("heading", { name: "홈", exact: true })).toBeVisible();
   await expect(page.getByRole("region", { name: "전체 누적" })).toContainText("30,000원");
   await expect(page.getByRole("link", { name: "발송 일정 보기 →" })).toBeVisible();
   await expect(page.getByRole("link").filter({ hasText: "원래 품목" }).first()).toContainText("2030년 10월");
-  await page.getByRole("region", { name: "확인할 것" }).getByRole("link", { name: /배송비 미정/ }).click();
-  await expect(page).toHaveURL(/\/items\?status=shipping-fee$/);
-  await expect(page.getByRole("group", { name: "상태 필터" }).getByRole("button", { name: /^배송비 미정/ })).toHaveAttribute("aria-pressed", "true");
-  await tab(page, "홈").click();
+  // 확인할 것 칩과 누적의 통계 바로가기는 없앴고, 누적은 이번 달 바로 아래·발송 예정 위에 둔다.
+  await expect(page.getByRole("region", { name: "확인할 것" })).toHaveCount(0);
+  await expect(page.getByRole("link", { name: "통계 자세히 보기 →" })).toHaveCount(0);
+  const top = async (locator: Locator) => (await locator.boundingBox())!.y;
+  const thisMonth = await top(page.getByRole("region", { name: "이번 달 금액" }));
+  const cumulative = await top(page.getByRole("region", { name: "전체 누적" }));
+  const upcoming = await top(page.getByRole("heading", { name: "발송 예정" }));
+  expect(thisMonth).toBeLessThan(cumulative);
+  expect(cumulative).toBeLessThan(upcoming);
   await expect(page.getByRole("region", { name: "이번 달 금액" }).getByRole("link", { name: "통계 보기" })).toBeVisible();
   // 장르별 보기는 홈이 아니라 품목 탭의 장르 필터로 옮겼다.
   await expect(page.getByRole("navigation", { name: "장르별 보기" })).toHaveCount(0);
@@ -1283,20 +1298,22 @@ test("사진 자르기: 길게 눌러도 이미지 메뉴가 뜨지 않고, 빈 
   await expect(dialog.locator(".ReactCrop__drag-bar.ord-e")).toBeVisible();
 });
 
-test("품목 탭 판매 예정 빼기: 다른 필터와 함께 쓰고, 주소·상세에서 돌아와도 유지", async ({ page }) => {
+test("품목 탭 판매 예정·사용함 빼기: 다른 필터와 함께 쓰고, 주소·상세에서 돌아와도 유지", async ({ page }) => {
   await importFixture(page, (db) => {
     db.item.create({ data: { id: "sell-item", genre: "장르", character: "캐릭터", itemType: "인형", detail: "팔 예정 인형", quantity: 1, price: 1000, isPhysical: true, holdPlan: "sell" } });
     db.item.create({ data: { id: "keep-item", genre: "장르", character: "캐릭터", itemType: "인형", detail: "소장 인형", quantity: 1, price: 1000, isPhysical: true, holdPlan: "keep" } });
+    db.item.create({ data: { id: "used-item", genre: "장르", character: "캐릭터", itemType: "인형", detail: "다 쓴 스티커", quantity: 1, price: 1000, isPhysical: true, holdPlan: "used" } });
   });
   await page.goto("/items");
-  const toggle = page.getByRole("button", { name: "판매 예정 빼기" });
+  const toggle = page.getByRole("button", { name: "판매 예정·사용함 빼기" });
   const count = page.getByRole("status").filter({ hasText: "개 품목" });
-  await expect(count).toHaveText("3개 품목");
+  await expect(count).toHaveText("4개 품목");
   await toggle.click();
   await expect(toggle).toHaveAttribute("aria-pressed", "true");
   await expect(page).toHaveURL(/hideSell=1/);
   await expect(count).toHaveText("2개 품목");
   await expect(page.getByRole("link").filter({ hasText: "팔 예정 인형" })).toHaveCount(0);
+  await expect(page.getByRole("link").filter({ hasText: "다 쓴 스티커" })).toHaveCount(0);
   // 상태 칩 개수도 빼고 센다.
   await expect(page.getByRole("group", { name: "상태 필터" }).getByRole("button", { name: /^현물 / })).toHaveText(/현물 1/);
   await page.getByRole("group", { name: "상태 필터" }).getByRole("button", { name: /^현물 / }).click();
@@ -1305,11 +1322,11 @@ test("품목 탭 판매 예정 빼기: 다른 필터와 함께 쓰고, 주소·�
 
   await page.getByRole("link").filter({ hasText: "소장 인형" }).click();
   await page.getByRole("link", { name: "← 뒤로가기" }).click();
-  await expect(page.getByRole("button", { name: "판매 예정 빼기" })).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByRole("button", { name: "판매 예정·사용함 빼기" })).toHaveAttribute("aria-pressed", "true");
   await expect(page.getByRole("link").filter({ hasText: "팔 예정 인형" })).toHaveCount(0);
   // 판매 예정만 골라 보면 빼기 버튼은 숨고, 판매 예정 품목이 보인다.
   await page.getByRole("group", { name: "상태 필터" }).getByRole("button", { name: /^판매 예정 / }).click();
-  await expect(page.getByRole("button", { name: "판매 예정 빼기" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "판매 예정·사용함 빼기" })).toHaveCount(0);
   await expect(page.getByRole("link").filter({ hasText: "팔 예정 인형" })).toBeVisible();
 });
 
@@ -1337,20 +1354,20 @@ test("품목 탭은 캐릭터 > 시리즈 > 물품 종류로 묶고(사진 보�
   await expect(section.getByRole("link").filter({ hasText: "시리즈 없는 키링" })).not.toContainText("현물");
   await page.getByRole("button", { name: "목록 보기" }).click();
 
-  await page.getByRole("button", { name: "판매 예정 빼기" }).click();
+  await page.getByRole("button", { name: "판매 예정·사용함 빼기" }).click();
   await expect(section.getByRole("link").filter({ hasText: "겨울 키링" })).toHaveCount(0);
   await expect(section.getByRole("heading", { level: 4 })).toHaveText(["겨울 시리즈2"]);
   await expect(section.getByRole("heading", { level: 5 })).toHaveText(["인형 1", "키링 1", "인형 2"]);
   // 다른 탭에 갔다 오거나 새로 열어도 켜진 채로 유지된다.
   await tab(page, "홈").click();
   await tab(page, "품목").click();
-  await expect(page.getByRole("button", { name: "판매 예정 빼기" })).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByRole("button", { name: "판매 예정·사용함 빼기" })).toHaveAttribute("aria-pressed", "true");
   await page.goto("/items?status=physical");
-  await expect(page.getByRole("button", { name: "판매 예정 빼기" })).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByRole("button", { name: "판매 예정·사용함 빼기" })).toHaveAttribute("aria-pressed", "true");
   await expect(page.getByRole("link").filter({ hasText: "겨울 키링" })).toHaveCount(0);
-  await page.getByRole("button", { name: "판매 예정 빼기" }).click();
+  await page.getByRole("button", { name: "판매 예정·사용함 빼기" }).click();
   await page.goto("/items");
-  await expect(page.getByRole("button", { name: "판매 예정 빼기" })).toHaveAttribute("aria-pressed", "false");
+  await expect(page.getByRole("button", { name: "판매 예정·사용함 빼기" })).toHaveAttribute("aria-pressed", "false");
   await expect(page.getByRole("link").filter({ hasText: "겨울 키링" })).toBeVisible();
 });
 

@@ -84,7 +84,7 @@ export function ItemsSelectableList({
   const resultCount = filteredGroups.reduce((sum, g) => sum + g.subgroups.reduce((n, sg) => n + sg.items.length, 0), 0);
   const allItems = groups.flatMap((g) => g.subgroups.flatMap((sg) => sg.items));
   const countFor = (option: ItemStatusFilter) => allItems.filter((item) => matchesItemFilter(item, query, option, narrowing)).length;
-  // 장르·캐릭터 선택지의 개수는 다른 조건(검색·상태·판매 예정 빼기)만 적용한 값이다.
+  // 장르·캐릭터 선택지의 개수는 다른 조건(검색·상태·판매 예정·사용함 빼기)만 적용한 값이다.
   const countIn = (g: string, c?: string) =>
     allItems.filter((item) => matchesItemFilter(item, query, status, { genre: g, character: c, hideSell })).length;
   const genreNames = groups.map((g) => g.genre);
@@ -148,7 +148,7 @@ export function ItemsSelectableList({
           {canHideSell(status) && (
             <button type="button" aria-pressed={hideSell} onClick={() => update({ hideSell: !hideSell })}
               className={`min-h-11 shrink-0 whitespace-nowrap rounded-full border px-3 text-sm ${hideSell ? "border-accent bg-accent font-semibold text-on-accent" : "border-line bg-surface"}`}>
-              판매 예정 빼기
+              판매 예정·사용함 빼기
             </button>
           )}
           <ItemViewToggle view={view} onChange={(option) => update({ view: option })} />

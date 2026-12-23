@@ -24,12 +24,12 @@ type Filterable = {
 
 export type ItemView = "list" | "grid";
 
-// 장르·캐릭터로 좁히기와 "판매 예정 빼기"는 상태 필터와 함께 쓸 수 있다.
+// 장르·캐릭터로 좁히기와 "판매 예정·사용함 빼기"는 상태 필터와 함께 쓸 수 있다.
 export type ItemNarrowing = { genre?: string | null; character?: string | null; hideSell?: boolean };
 export type ItemFilter = ItemNarrowing & { q: string; status: ItemStatusFilter; view?: ItemView };
 
 const holdPlanStatuses: ItemStatusFilter[] = ["sell", "keep", "used", "undecided"];
-// 보유 계획으로 고른 상태에서는 "판매 예정 빼기"가 뜻이 없으므로 무시한다.
+// 보유 계획으로 고른 상태에서는 "판매 예정·사용함 빼기"가 뜻이 없으므로 무시한다.
 export const canHideSell = (status: ItemStatusFilter) => !holdPlanStatuses.includes(status);
 
 // 이전 "배송비 미정만 보기" 링크(?pending=1)도 같은 필터로 연다.
@@ -43,7 +43,7 @@ export function parseItemFilter(searchParams: { q?: string; status?: string; pen
   return {
     q: searchParams.q ?? "", status, view, genre,
     character: genre ? searchParams.character || null : null,
-    // 주소에 없으면 null을 돌려줘 화면이 기기에 기억된 "판매 예정 빼기" 설정을 쓰게 한다.
+    // 주소에 없으면 null을 돌려줘 화면이 기기에 기억된 "판매 예정·사용함 빼기" 설정을 쓰게 한다.
     hideSell: searchParams.hideSell === "1" ? true : null,
   };
 }
@@ -66,7 +66,8 @@ const normalize = (value: string) => value.toLowerCase().replace(/\s+/g, "");
 export function matchesItemFilter(item: Filterable, q: string, status: ItemStatusFilter, narrowing: ItemNarrowing = {}) {
   if (narrowing.genre && item.genre !== narrowing.genre) return false;
   if (narrowing.genre && narrowing.character && item.character !== narrowing.character) return false;
-  if (narrowing.hideSell && canHideSell(status) && item.holdPlan === "sell") return false;
+  // 곧 내보낼 것(판매 예정)과 이미 써 버린 것(사용함)을 빼고 지금 가진 물건만 본다.
+  if (narrowing.hideSell && canHideSell(status) && (item.holdPlan === "sell" || item.holdPlan === "used")) return false;
   const query = normalize(q);
   if (query) {
     const text = [item.genre, item.character, item.series, item.itemType, item.detail, item.maker, item.organizer, item.memo]

@@ -39,7 +39,7 @@ test("주소 변환과 이전 배송비 미정 링크 호환", () => {
   assert.equal(itemFilterHref({ q: " 키링 ", status: "sold" }), "/items?q=%ED%82%A4%EB%A7%81&status=sold");
 });
 
-test("장르·캐릭터로 좁히기와 판매 예정 빼기는 상태 필터와 함께 쓴다", () => {
+test("장르·캐릭터로 좁히기와 판매 예정·사용함 빼기는 상태 필터와 함께 쓴다", () => {
   const other = { ...base, genre: "다른장르", character: "다른캐릭터" };
   assert.ok(matchesItemFilter(base, "", "all", { genre: "장르" }) && !matchesItemFilter(other, "", "all", { genre: "장르" }));
   assert.ok(matchesItemFilter(base, "", "all", { genre: "장르", character: "캐릭터" }));
@@ -47,6 +47,9 @@ test("장르·캐릭터로 좁히기와 판매 예정 빼기는 상태 필터와
   const sell = { ...base, holdPlan: "sell" as const };
   assert.ok(!matchesItemFilter(sell, "", "all", { hideSell: true }) && matchesItemFilter(base, "", "all", { hideSell: true }));
   assert.ok(!matchesItemFilter({ ...sell, isPhysical: true }, "", "physical", { hideSell: true }));
+  // 이미 써 버린 사용함도 함께 뺀다.
+  assert.ok(!matchesItemFilter({ ...base, holdPlan: "used" }, "", "all", { hideSell: true }));
+  assert.ok(matchesItemFilter({ ...base, holdPlan: "keep" }, "", "all", { hideSell: true }));
   // 판매 예정만 골라 보는 중이면 빼기는 무시한다.
   assert.ok(matchesItemFilter(sell, "", "sell", { hideSell: true }));
   assert.deepEqual(parseItemFilter({ genre: "장르", character: "캐릭터", hideSell: "1" }), { q: "", status: "all", view: null, genre: "장르", character: "캐릭터", hideSell: true });

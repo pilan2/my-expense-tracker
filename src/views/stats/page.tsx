@@ -9,7 +9,6 @@ import { getCatalogOrderMaps, compareNameByCatalogOrder, compareCharacterByCatal
 import { parseMonthParam, monthParamString } from "@/lib/month";
 import { shiftMonth } from "@/lib/calendar";
 import { MonthCarousel, type MonthCarouselHandle } from "@/components/month-carousel";
-import { BackButton } from "@/components/back-button";
 import { HoldingsSummary } from "@/components/holdings-summary";
 import { TrendLineChart } from "@/components/trend-chart";
 import { GenreComparisonChart } from "@/components/genre-comparison-chart";
@@ -132,7 +131,6 @@ export default  function StatsPage({
 
   return (
     <div className="box-border mx-auto w-full max-w-3xl overflow-x-hidden p-6">
-      <BackButton href="/" />
       <PageHeader title="통계" />
 
       {overall.length === 0 ? (

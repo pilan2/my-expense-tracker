@@ -6,6 +6,7 @@ import { ConfirmSubmitButton } from "@/components/confirm-submit-button";
 import { EditEventForm } from "@/components/edit-event-form";
 import { won } from "@/lib/money";
 import { buttonClass, inputClass, EmptyState, PageHeader } from "@/components/ui";
+import { BackButton } from "@/components/back-button";
 import { formatDate } from "@/lib/dday";
 
 export default  function EventsPage() {
@@ -13,6 +14,7 @@ export default  function EventsPage() {
 
   return (
     <div className="box-border mx-auto w-full max-w-3xl overflow-x-hidden p-6">
+      <BackButton href="/more" />
       <PageHeader
         title="행사 체크리스트"
       />

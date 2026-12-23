@@ -4,32 +4,25 @@ import { HoldingsSummary } from "@/components/holdings-summary";
 import { ItemThumb } from "@/components/item-card";
 import Link from "@/lib/local/navigation";
 import { getCategorySummary } from "@/lib/spending";
-import { getItems, getUpcomingShipments, getRecentPurchases } from "@/lib/items";
+import { getUpcomingShipments, getRecentPurchases } from "@/lib/items";
 import { getRecentSales, calcSaleProfit } from "@/lib/sales";
 import { getCurrentMonthTotals } from "@/lib/trends";
 import { isShipmentOverdue } from "@/lib/dday";
 import { itemStatusChip } from "@/lib/item-status";
-import { matchesItemFilter } from "@/lib/item-filter";
 import { itemHref } from "@/lib/nav";
 import { won, signedWon } from "@/lib/money";
 import { profitColor, buttonClass, cardClass, chipClass, linkClass, saleColor, SectionHeader } from "@/components/ui";
 
 export default function Home() {
-  const [summary, items, upcomingShipments, recentPurchases, recentSales, currentMonth] = [
+  const [summary, upcomingShipments, recentPurchases, recentSales, currentMonth] = [
     getCategorySummary(),
-    getItems(),
     getUpcomingShipments(),
     getRecentPurchases(6),
     getRecentSales(3),
     getCurrentMonthTotals(),
   ] as const;
 
-  // 홈에서는 "지금 손이 가야 하는 것"만 칩으로 모아 해당 필터 목록으로 바로 보낸다.
-  const todo = [
-    { label: "수령 확인 대기", count: items.filter((item) => matchesItemFilter(item, "", "shipping")).length, href: "/items?status=shipping", chip: chipClass("ship") },
-    { label: "배송비 미정", count: items.filter((item) => item.hasOverseasShipping).length, href: "/items?status=shipping-fee", chip: chipClass("fee") },
-  ].filter((entry) => entry.count > 0);
-  // 발송일이 지난 품목은 위의 "수령 확인 대기"로 보여주므로 여기서는 앞으로 올 것만.
+  // 발송일이 지난 품목은 발송 탭·품목 탭의 배송중에서 보므로 여기서는 앞으로 올 것만.
   const upcoming = upcomingShipments.filter((item) => !isShipmentOverdue(item.expectedShipDate!, item.shipDateApprox)).slice(0, 8);
   const monthLabel = `${new Date().getFullYear()}년 ${new Date().getMonth() + 1}월`;
 
@@ -49,19 +42,6 @@ export default function Home() {
 
       <BudgetSummary />
 
-      {todo.length > 0 && (
-        <section aria-label="확인할 것">
-          <h2 className="mb-2 text-lg font-bold">확인할 것</h2>
-          <div className="flex flex-wrap gap-2">
-            {todo.map((entry) => (
-              <Link key={entry.label} href={entry.href} className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-line bg-surface px-3.5 text-sm font-medium shadow-card hover:bg-surface-soft">
-                {entry.label} <span className={entry.chip}>{entry.count}</span>
-              </Link>
-            ))}
-          </div>
-        </section>
-      )}
-
       <section aria-label="이번 달 금액">
         <SectionHeader title="이번 달" action={
           <Link href="/stats" className={`${buttonClass("secondary")} min-h-10 px-3`}>
@@ -79,6 +59,15 @@ export default function Home() {
           <p className={`text-xl font-bold ${saleColor}`}>{won(currentMonth.saleTotal)}</p>
         </div>
         </div>
+      </section>
+
+      <section aria-label="전체 누적" className="space-y-3 rounded-2xl bg-surface-soft p-4">
+        <h2 className="font-bold">전체 누적</h2>
+        <dl className="grid grid-cols-3 gap-2 text-sm">
+          <div><dt className="text-muted">소비</dt><dd className="font-semibold">{won(summary.totalPurchase)}</dd></div>
+          <div><dt className="text-muted">판매</dt><dd className={`font-semibold ${saleColor}`}>{won(summary.totalSale)}</dd></div>
+          <div><dt className="text-muted">손익</dt><dd className={`font-semibold ${profitColor(summary.totalProfit)}`}>{signedWon(summary.totalProfit)}</dd></div>
+        </dl>
       </section>
 
       <HoldingsSummary />
@@ -148,17 +137,6 @@ export default function Home() {
         )}
       </section>
 
-      <section aria-label="전체 누적" className="space-y-3 rounded-2xl bg-surface-soft p-4">
-        <div className="flex items-center justify-between gap-3">
-          <h2 className="font-bold">전체 누적</h2>
-          <Link href="/stats" className={linkClass}>통계 자세히 보기 →</Link>
-        </div>
-        <dl className="grid grid-cols-3 gap-2 text-sm">
-          <div><dt className="text-muted">소비</dt><dd className="font-semibold">{won(summary.totalPurchase)}</dd></div>
-          <div><dt className="text-muted">판매</dt><dd className={`font-semibold ${saleColor}`}>{won(summary.totalSale)}</dd></div>
-          <div><dt className="text-muted">손익</dt><dd className={`font-semibold ${profitColor(summary.totalProfit)}`}>{signedWon(summary.totalProfit)}</dd></div>
-        </dl>
-      </section>
     </div>
   );
 }
